@@ -450,6 +450,20 @@
                 <label>保活密码</label>
                 <input type="password" id="rtNodePass" placeholder="对应账号密码">
             </div>
+            <div class="field" style="margin-top:10px;">
+                <label>保活 UA 模板（可选，多行，每行一个随机选用）</label>
+                <textarea id="rtKaUaTemplates" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13px;resize:vertical;" placeholder="格式：Client | Device | Version | UA&#10;每行一个，保活时随机选一个使用&#10;如：SenPlayer | iPhone | 6.2.2 | SenPlayer/6.2.2 (iPhone; iOS 17.5; Scale/3.00)"></textarea>
+                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;line-height:1.9;">
+                    快速模板：
+                    <a href="javascript:;" onclick="addKaTpl('SenPlayer | iPhone | 6.2.2 | SenPlayer/6.2.2 (iPhone; iOS 17.5; Scale/3.00)')" style="color:var(--acc);">SenPlayer</a> ·
+                    <a href="javascript:;" onclick="addKaTpl('EplayerX | iPhone17,2 | 10.0.22 | EplayerX/10.0.22 (iPhone; iOS 18.0; Scale/3.00)')" style="color:var(--acc);">EplayerX</a> ·
+                    <a href="javascript:;" onclick="addKaTpl('Forward | iPhone | 1.3.18 | Forward/1.3.18 (iPhone; iOS 17.5; Scale/3.00)')" style="color:var(--acc);">Forward</a> ·
+                    <a href="javascript:;" onclick="addKaTpl('Rex | iPhone17,2 | 1.0.1 | Rex/1.0.1 (iPhone; iOS 18.0; Scale/3.00)')" style="color:var(--acc);">Rex</a> ·
+                    <a href="javascript:;" onclick="addKaTpl('Hills | PD2505 | 1.0.0 | Hills/1.0.0 (Android; PD2505; Scale/3.00)')" style="color:var(--acc);">Hills</a> ·
+                    <a href="javascript:;" onclick="addKaTpl('Yamby | vivo-V2505A | 1.0.0 | Yamby/1.0.0 (Android; V2505A; Scale/3.00)')" style="color:var(--acc);">Yamby</a>
+                </div>
+                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">留空则保活使用内置 SenPlayer 6.2.2 全套；保活与上方的反代伪装互相独立，每次随机选用一行模板、每次随机设备 ID。</div>
+            </div>
             <div class="field">
                 <label>IPv6 / IPv4 优先（可选）</label>
                 <select id="rtNetPref">
@@ -761,9 +775,16 @@ async function pollKaNotices() {
 }
 setInterval(pollKaNotices, 15000);
 
+function addKaTpl(t) {
+  const ta = $('rtKaUaTemplates');
+  const lines = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!lines.includes(t)) lines.push(t);
+  ta.value = lines.join('\n');
+}
+
 async function kaNodeRun(prefix) {
   if (role !== 'admin') return toast(I.warn + ' 仅管理员可操作');
-  showKaResult('立即保活', null, '正在对 /' + escapeHtml(prefix) + ' 执行完整保活（登录 → 拉流 40MB → 持续 90 秒进度上报）…');
+  showKaResult('立即保活', null, '正在对 /' + escapeHtml(prefix) + ' 执行完整保活（登录 → 浏览 → 拉流 → 播放 → 清理）…');
   // 执行期间每 1.5s 轮询实时进度，避免看起来像卡住
   const poll = setInterval(async () => {
     try {
@@ -772,7 +793,7 @@ async function kaNodeRun(prefix) {
     } catch (e) {}
   }, 1500);
   try {
-    const r = await api('/api/keepalive/run', { method: 'POST', body: JSON.stringify({ prefix }) });
+    const r = await api('/api/keepalive/run', { method: 'POST', body: JSON.stringify({ prefix, manual: true }) });
     clearInterval(poll);
     showKaResult('立即保活 · /' + prefix, r.ok, r.msg, r.steps || []);
     loadKaStatus();
@@ -977,7 +998,7 @@ function renderRoutes() {
       </div>
       <div class="card-footer">
         ${pingBadge}
-        ${isAdmin ? `<button class="btn-dns" onclick="kaNodeRun('${escapeHtml(r.prefix)}')" title="立即对该节点执行一次完整保活（登录→拉流40MB→上报进度）">${I.bolt} 保活</button>` : ''}
+        ${isAdmin ? `<button class="btn-dns" onclick="kaNodeRun('${escapeHtml(r.prefix)}')" title="立即对该节点执行一次完整保活（登录→浏览→拉流→播放→清理）">${I.bolt} 保活</button>` : ''}
         ${isAdmin ? `<button class="btn-dns" onclick="rexImport('${escapeHtml(r.prefix)}')" title="生成 Rex 一键导入链接">${I.box} Rex导入</button>` : ''}
         <button class="btn-dns" onclick="copyTxt('${location.origin}/${escapeHtml(r.prefix)}')" title="复制入口链接">${I.copy} 复制</button>
         ${adminBtns}
@@ -1157,6 +1178,7 @@ function openNodeModal(prefix) {
       $('rtKaEnabled').classList.toggle('on', !!r.kaEnabled);
       $('rtKaDays').value = r.kaDays || 3;
       $('rtKaToken').value = r.kaToken || '';
+      $('rtKaUaTemplates').value = (r.kaUaTemplates || []).join('\n');
       $('rtShareUsers').value = r.shareUsers || '';
       selectedIcon = r.icon || '';
       if (selectedIcon) $('rtIconSearch').value = selectedIcon;
@@ -1191,7 +1213,7 @@ $('addForm').addEventListener('submit', async (e) => {
   const btn = $('rtSubmitBtn');
   btn.disabled = true; btn.textContent = '保存中…';
   try {
-    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), customIp: $('rtFakeIp').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), shareUsers: $('rtShareUsers').value.trim() }) });
+    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), customIp: $('rtFakeIp').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean), shareUsers: $('rtShareUsers').value.trim() }) });
     toast(I.check + ' 节点已保存');
     closeNodeModal();
     loadRoutes();
