@@ -381,6 +381,23 @@
                 <label>Bark 服务地址（默认官方 api.day.app，自建才改）</label>
                 <input id="barkServer" placeholder="https://api.day.app">
             </div>
+            <div style="border-top:1px dashed var(--border); margin-top:6px; padding-top:14px; margin-bottom:14px;">
+                <h3 style="margin:0 0 10px; font-size:15px;">Telegram 保活通知</h3>
+                <div style="font-size:13px;color:var(--text-sec);margin-bottom:14px;line-height:1.7;">节点自动保活成功 / 失败同时推送到 Telegram（与 Bark 并行，互不影响）。</div>
+                <div class="row2" style="margin-bottom:14px;">
+                    <div class="field">
+                        <label>Bot Token</label>
+                        <input id="tgToken" placeholder="@BotFather 创建获取（留空关闭推送）">
+                    </div>
+                    <div class="field">
+                        <label>管理员 Chat ID</label>
+                        <input id="tgChatId" placeholder="向 @userinfobot 发 /start 获取">
+                    </div>
+                </div>
+                <label class="switch-label" style="margin-bottom:6px;">
+                    <span class="switch on" id="tgNotify" onclick="this.classList.toggle('on')"></span> 启用 TG 保活推送
+                </label>
+            </div>
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
                 <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="barkNotify" checked> 启用 Bark 通知</label>
                 <button class="btn-ghost" onclick="testNotify('bark')">测试 Bark 通知</button>
@@ -888,6 +905,9 @@ async function loadConfig() {
     $('barkServer').value = data.barkServer || 'https://api.day.app';
     $('barkLevel').value = ['active', 'timeSensitive', 'critical', 'passive'].includes(data.barkLevel) ? data.barkLevel : 'active';
     $('barkNotify').checked = data.barkNotify !== false;
+    $('tgToken').placeholder = data.tgToken ? '已配置（留空保持）' : '@BotFather 创建获取';
+    $('tgChatId').value = data.tgChatId || '';
+    $('tgNotify').classList.toggle('on', data.tgNotify !== false);
   } catch (e) {}
 }
 
@@ -1075,7 +1095,7 @@ async function saveNotify() {
   if (role !== 'admin') return toast(I.warn + ' 仅管理员可操作');
   try {
     const barkKeyVal = $('barkKey').value.trim();
-    const payload = { barkServer: $('barkServer').value.trim(), barkNotify: $('barkNotify').checked, barkLevel: $('barkLevel').value };
+    const payload = { barkServer: $('barkServer').value.trim(), barkNotify: $('barkNotify').checked, barkLevel: $('barkLevel').value, tgToken: $('tgToken').value.trim(), tgChatId: $('tgChatId').value.trim(), tgNotify: $('tgNotify').classList.contains('on') };
     if (barkKeyVal && !barkKeyVal.startsWith('（')) payload.barkKey = barkKeyVal;
     await api('/api/config', { method: 'POST', body: JSON.stringify(payload) });
     toast(I.check + ' 通知设置已保存');
