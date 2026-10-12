@@ -451,18 +451,48 @@
                 <input type="password" id="rtNodePass" placeholder="对应账号密码">
             </div>
             <div class="field" style="margin-top:10px;">
-                <label>保活 UA 模板（可选，多行，每行一个随机选用）</label>
-                <textarea id="rtKaUaTemplates" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13px;resize:vertical;" placeholder="格式：Client | Device | Version | UA&#10;每行一个，保活时随机选一个使用&#10;如：SenPlayer | iPhone | 6.2.2 | SenPlayer/6.2.2 (iPhone; iOS 17.5; Scale/3.00)"></textarea>
-                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;line-height:1.9;">
-                    快速模板：
-                    <a href="javascript:;" onclick="addKaTpl('SenPlayer | iPhone | 6.2.2 | SenPlayer/6.2.2 (iPhone; iOS 17.5; Scale/3.00)')" style="color:var(--acc);">SenPlayer</a> ·
-                    <a href="javascript:;" onclick="addKaTpl('EplayerX | iPhone17,2 | 10.0.22 | EplayerX/10.0.22 (iPhone; iOS 18.0; Scale/3.00)')" style="color:var(--acc);">EplayerX</a> ·
-                    <a href="javascript:;" onclick="addKaTpl('Forward | iPhone | 1.3.18 | Forward/1.3.18 (iPhone; iOS 17.5; Scale/3.00)')" style="color:var(--acc);">Forward</a> ·
-                    <a href="javascript:;" onclick="addKaTpl('Rex | iPhone17,2 | 1.0.1 | Rex/1.0.1 (iPhone; iOS 18.0; Scale/3.00)')" style="color:var(--acc);">Rex</a> ·
-                    <a href="javascript:;" onclick="addKaTpl('Hills | PD2505 | 1.0.0 | Hills/1.0.0 (Android; PD2505; Scale/3.00)')" style="color:var(--acc);">Hills</a> ·
-                    <a href="javascript:;" onclick="addKaTpl('Yamby | vivo-V2505A | 1.0.0 | Yamby/1.0.0 (Android; V2505A; Scale/3.00)')" style="color:var(--acc);">Yamby</a>
+                <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="toggleKaUa()">
+                    <label style="margin:0;">保活 UA 模板（可选，多模板随机选用）</label>
+                    <span id="kaUaToggle" style="font-size:12px;color:var(--acc);font-weight:600;">展开 ▾</span>
                 </div>
-                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">留空则保活使用内置 SenPlayer 6.2.2 全套；保活与上方的反代伪装互相独立，每次随机选用一行模板、每次随机设备 ID。</div>
+                <div id="kaUaPanel" style="display:none;margin-top:10px;">
+                <div class="field" style="margin-bottom:10px;">
+                    <label>快速模板（可选，选中后可微调再添加）</label>
+                    <select id="rtKaTpl" onchange="applyKaTpl(this.value)">
+                        <option value="">— 手动填写 / 自定义 —</option>
+                        <option value="senplayer">SenPlayer（iPhone）</option>
+                        <option value="eplayerx">EplayerX（iPhone）</option>
+                        <option value="forward">Forward（iPhone）</option>
+                        <option value="rex">Rex（iPhone 16 Pro Max）</option>
+                        <option value="hills">Hills（PD2505）</option>
+                        <option value="yamby">Yamby（vivo-V2505A）</option>
+                    </select>
+                </div>
+                <div class="fake-grid">
+                    <div class="field" style="margin-bottom:0;">
+                        <label>Client（客户端名）</label>
+                        <input type="text" id="rtKaClient" placeholder="如 SenPlayer">
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                        <label>Version（版本号）</label>
+                        <input type="text" id="rtKaVersion" placeholder="如 6.2.2">
+                    </div>
+                </div>
+                <div class="field" style="margin-top:10px; margin-bottom:0;">
+                    <label>Device（设备名）</label>
+                    <input type="text" id="rtKaDevice" placeholder="如 iPhone17,2 / vivo-V2505A">
+                </div>
+                <div class="field" style="margin-top:10px; margin-bottom:0;">
+                    <label>User-Agent（完整 UA）</label>
+                    <input type="text" id="rtKaUa" placeholder="如 SenPlayer/6.2.2 (iPhone; iOS 17.5; Scale/3.00)">
+                </div>
+                <div style="margin-top:10px;">
+                    <button type="button" class="btn-ghost" onclick="addKaTplFromFields()">＋ 添加到模板列表</button>
+                    <span style="font-size:12px;color:var(--text-sec);margin-left:6px;">可重复添加多个模板，保活时随机选用其中一个</span>
+                </div>
+                <textarea id="rtKaUaTemplates" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13px;resize:vertical;margin-top:10px;" placeholder="已添加的模板列表（每行一个，随机选用，可直接微调）&#10;格式：Client | Device | Version | UA"></textarea>
+                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">留空则保活使用内置 SenPlayer 6.2.2 全套；保活与上方反代伪装互相独立，每次随机选用一行模板、每次随机设备 ID。</div>
+                </div>
             </div>
             <div class="field">
                 <label>IPv6 / IPv4 优先（可选）</label>
@@ -1116,6 +1146,32 @@ function applyFakeTpl(key) {
   // 选模板只填充 Client/Version/Device/UA；Device ID 留空才自动生成，已有值不覆盖（避免所有人共用同一套）
   if (!$('rtFakeDeviceId').value) $('rtFakeDeviceId').value = genUuid();
 }
+function toggleKaUa() {
+  const p = $('kaUaPanel');
+  const on = p.style.display !== 'none';
+  p.style.display = on ? 'none' : 'block';
+  $('kaUaToggle').textContent = on ? '展开 ▾' : '收起 ▴';
+}
+/* 保活 UA 模板：快速模板选择 → 字段微调 → 添加到多模板列表（与反代伪装同交互风格） */
+function applyKaTpl(key) {
+  if (!key || !FAKE_TPL[key]) return;
+  const t = FAKE_TPL[key];
+  $('rtKaClient').value = t.client;
+  $('rtKaVersion').value = t.version;
+  $('rtKaDevice').value = t.device;
+  $('rtKaUa').value = t.ua;
+}
+function addKaTplFromFields() {
+  const parts = ['rtKaClient', 'rtKaDevice', 'rtKaVersion', 'rtKaUa'].map(id => $(id).value.trim());
+  if (!parts.some(Boolean)) return toast(I.warn + ' 请先选择快速模板或填写字段');
+  const line = [parts[0] || ' ', parts[1] || ' ', parts[2] || ' ', parts[3] || ' '].join(' | ');
+  const ta = $('rtKaUaTemplates');
+  const lines = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!lines.includes(line)) lines.push(line);
+  ta.value = lines.join('\n');
+  toast(I.check + ' 已加入模板列表（共 ' + lines.length + ' 个，随机选用）');
+}
+
 function genUuid() {
   try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
@@ -1179,6 +1235,7 @@ function openNodeModal(prefix) {
       $('rtKaDays').value = r.kaDays || 3;
       $('rtKaToken').value = r.kaToken || '';
       $('rtKaUaTemplates').value = (r.kaUaTemplates || []).join('\n');
+      if ((r.kaUaTemplates || []).length) toggleKaUa(); // 已有模板时自动展开，便于查看/微调
       $('rtShareUsers').value = r.shareUsers || '';
       selectedIcon = r.icon || '';
       if (selectedIcon) $('rtIconSearch').value = selectedIcon;
