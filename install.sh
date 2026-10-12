@@ -5,11 +5,15 @@
 #   方式一（GitHub 已上传后）：
 #     curl -sSL https://raw.githubusercontent.com/MakkaPakka518/EmbyProxyVps-Pro/refs/heads/main/install.sh | bash
 #   方式二（本地文件）：
-#     把 install.sh 和 server.js、panel.html 放同一目录，然后：
+#     把 install.sh 和 server.js、server.jsc、core.node、panel.html 放同一目录，然后：
 #     sudo bash install.sh
 #   一键卸载：
 #     sudo bash install.sh uninstall
 #     或 curl -sSL <上面的地址> | bash -s uninstall
+#
+#   说明：公开版为「薄入口 server.js + V8 字节码 server.jsc + 原生核心 core.node」，
+#   必须使用 Node.js v22.23.2（字节码绑定版本），本脚本会自动下载安装固定版本，无需手动装。
+#   当前仅支持 x86_64 架构服务器。
 # ============================================================
 set -e
 
@@ -98,57 +102,69 @@ fi
 # ---------- 1. 检查 root ----------
 [ "$(id -u)" -eq 0 ] || die "请用 root 运行：sudo bash install.sh"
 
-# ---------- 2. 检查 Node.js（没有则尝试自动安装） ----------
-try_install_node() {
-  warn "未检测到 Node.js，尝试自动安装（可能需要 1-2 分钟）..."
-  if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -y >/dev/null 2>&1 || true
-    apt-get install -y nodejs >/dev/null 2>&1 || true
-  elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y nodejs >/dev/null 2>&1 || true
-  elif command -v yum >/dev/null 2>&1; then
-    yum install -y nodejs >/dev/null 2>&1 || true
-  fi
-}
-if ! command -v node >/dev/null 2>&1; then
-  try_install_node
+# ---------- 2. 固定 Node 版本（字节码绑定 v22.23.2，必须精确匹配） ----------
+NODE_VER=22.23.2
+ARCH=$(uname -m)
+case "$ARCH" in
+  x86_64) NODE_ARCH=linux-x64 ;;
+  aarch64|arm64) die "当前公开版仅支持 x86_64 架构（aarch64 暂未发布原生核心），请使用 x86_64 服务器" ;;
+  *) die "不支持的架构：$ARCH（仅支持 x86_64）" ;;
+esac
+NODE_BIN=""
+if command -v node >/dev/null 2>&1 && [ "$(node -v 2>/dev/null)" = "v$NODE_VER" ]; then
+  NODE_BIN=$(command -v node)
+  say "检测到匹配版本 Node.js：$NODE_BIN (v$NODE_VER)"
+elif [ -x "$INSTALL_DIR/node/bin/node" ] && [ "$("$INSTALL_DIR/node/bin/node" -v 2>/dev/null)" = "v$NODE_VER" ]; then
+  NODE_BIN="$INSTALL_DIR/node/bin/node"
+  say "使用已安装的固定版本 Node.js：$NODE_BIN"
+else
+  say "正在下载固定版本 Node.js v$NODE_VER（$NODE_ARCH，约 25MB），请稍候..."
+  mkdir -p "$INSTALL_DIR/node" "$INSTALL_DIR/tmp"
+  NODE_URL="https://nodejs.org/dist/v$NODE_VER/node-v$NODE_VER-$NODE_ARCH.tar.xz"
+  curl -fsSL --connect-timeout 20 -o "$INSTALL_DIR/tmp/node.tar.xz" "$NODE_URL" || die "Node.js 下载失败：$NODE_URL（请检查服务器网络）"
+  tar -xJf "$INSTALL_DIR/tmp/node.tar.xz" -C "$INSTALL_DIR/node" --strip-components=1
+  rm -f "$INSTALL_DIR/tmp/node.tar.xz"
+  NODE_BIN="$INSTALL_DIR/node/bin/node"
+  [ -x "$NODE_BIN" ] || die "Node.js 解压失败"
+  say "Node.js v$NODE_VER 就绪：$NODE_BIN"
 fi
-if ! command -v node >/dev/null 2>&1; then
-  die "仍未检测到 Node.js，请手动安装后重跑本脚本：
-  Debian/Ubuntu:  apt install -y nodejs
-  CentOS:         yum install -y nodejs
-  或用 nvm 装新版: curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash && source ~/.bashrc && nvm install 20"
-fi
-NODE_BIN=$(command -v node)
-NODE_MAJOR=$(node -v 2>/dev/null | sed 's/^v//' | cut -d. -f1)
-if [ "${NODE_MAJOR:-0}" -lt 12 ]; then
-  die "Node 版本过低（当前 v$NODE_MAJOR），需要 ≥ 12。建议升级到 v20：
-  Debian/Ubuntu:  curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt-get install -y nodejs
-  或用 nvm:      curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash && source ~/.bashrc && nvm install 20"
-fi
-say "Node.js 正常：$NODE_BIN (v$NODE_MAJOR)"
+NODE_BIN_DIR=$(dirname "$NODE_BIN")
 
 # ---------- 3. 准备目录与程序文件 ----------
 mkdir -p "$INSTALL_DIR/data"
 cd "$INSTALL_DIR"
 
-say "正在从 GitHub 拉取最新版 server.js / panel.html ..."
-curl -fsSL --connect-timeout 10 "$GITHUB_RAW/server.js"  -o server.js.tmp  || true
-curl -fsSL --connect-timeout 10 "$GITHUB_RAW/panel.html" -o panel.html.tmp || true
-if [ -s server.js.tmp ] && [ -s panel.html.tmp ]; then
+say "正在从 GitHub 拉取最新版程序文件（server.js / server.jsc / core.node / panel.html）..."
+for f in server.js server.jsc core.node panel.html; do
+  curl -fsSL --connect-timeout 10 "$GITHUB_RAW/$f" -o "$f.tmp" || true
+done
+if [ -s server.js.tmp ] && [ -s server.jsc.tmp ] && [ -s core.node.tmp ] && [ -s panel.html.tmp ]; then
   mv -f server.js.tmp server.js
+  mv -f server.jsc.tmp server.jsc
+  mv -f core.node.tmp core.node
   mv -f panel.html.tmp panel.html
   say "已更新到最新版（覆盖旧文件，配置与节点数据不受影响）"
 else
-  rm -f server.js.tmp panel.html.tmp
-  if [ -s server.js ] && [ -s panel.html ]; then
-    warn "GitHub 拉取失败，改用本目录已有 server.js / panel.html（版本可能偏旧）"
-  else
-    die "GitHub 下载失败。请把 server.js、panel.html 与 install.sh 放在同一目录再运行，
-  或修改脚本顶部的 GITHUB_RAW 为你的仓库地址"
-  fi
+  rm -f server.js.tmp server.jsc.tmp core.node.tmp panel.html.tmp
+  die "GitHub 下载失败。请检查服务器网络，或把 server.js / server.jsc / core.node / panel.html 与 install.sh 放同一目录再运行"
 fi
-say "程序文件就绪：$INSTALL_DIR/server.js / panel.html"
+if ! head -c 4 core.node | od -An -tx1 | grep -q '7f 45 4c 46'; then
+  die "core.node 不是有效二进制（下载不完整或架构不符）"
+fi
+say "程序文件就绪：$INSTALL_DIR/server.js + server.jsc + core.node + panel.html"
+
+# ---------- 3.5 安装运行时依赖 bytenode（字节码加载器） ----------
+say "正在安装运行时依赖 bytenode（可能需要 10-30 秒）..."
+NPM_BIN="$NODE_BIN_DIR/npm"
+if [ -x "$NPM_BIN" ]; then
+  ( cd "$INSTALL_DIR" && "$NPM_BIN" install --no-save --no-audit --no-fund bytenode 2>/dev/null )     || ( cd "$INSTALL_DIR" && "$NPM_BIN" install --no-save --no-audit --no-fund bytenode --registry=https://registry.npmjs.org 2>/dev/null )     || die "bytenode 安装失败（请检查服务器能否访问 npm 仓库，或设置镜像：npm config set registry https://registry.npmmirror.com）"
+else
+  die "未找到 npm（$NPM_BIN），请检查 Node.js 安装"
+fi
+if [ ! -d "$INSTALL_DIR/node_modules/bytenode" ]; then
+  die "bytenode 校验失败：$INSTALL_DIR/node_modules/bytenode 不存在"
+fi
+say "依赖 bytenode 就绪"
 
 # ---------- 4. 初始化配置（已存在则保留，可用于升级） ----------
 if [ -f data/config.json ]; then
