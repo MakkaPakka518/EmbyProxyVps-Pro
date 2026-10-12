@@ -5,7 +5,7 @@
 #   方式一（GitHub 已上传后）：
 #     curl -sSL https://raw.githubusercontent.com/MakkaPakka518/EmbyProxyVps-Pro/refs/heads/main/install.sh | bash
 #   方式二（本地文件）：
-#     把 install.sh 和 server.js、server.jsc、core.node、panel.html、app.html 放同一目录，然后：
+#     把 install.sh 和 server.js、server.jsc、core.node、panel.html 放同一目录，然后：
 #     sudo bash install.sh
 #   一键卸载：
 #     sudo bash install.sh uninstall
@@ -134,19 +134,18 @@ NODE_BIN_DIR=$(dirname "$NODE_BIN")
 mkdir -p "$INSTALL_DIR/data"
 cd "$INSTALL_DIR"
 
-say "正在从 GitHub 拉取最新版程序文件（server.js / server.jsc / core.node / panel.html / app.html）..."
-for f in server.js server.jsc core.node panel.html app.html; do
+say "正在从 GitHub 拉取最新版程序文件（server.js / server.jsc / core.node / panel.html）..."
+for f in server.js server.jsc core.node panel.html; do
   curl -fsSL --connect-timeout 10 "$GITHUB_RAW/$f" -o "$f.tmp" || true
 done
-if [ -s server.js.tmp ] && [ -s server.jsc.tmp ] && [ -s core.node.tmp ] && [ -s panel.html.tmp ] && [ -s app.html.tmp ]; then
+if [ -s server.js.tmp ] && [ -s server.jsc.tmp ] && [ -s core.node.tmp ] && [ -s panel.html.tmp ]; then
   mv -f server.js.tmp server.js
   mv -f server.jsc.tmp server.jsc
   mv -f core.node.tmp core.node
   mv -f panel.html.tmp panel.html
-  mv -f app.html.tmp app.html
   say "已更新到最新版（覆盖旧文件，配置与节点数据不受影响）"
 else
-  rm -f server.js.tmp server.jsc.tmp core.node.tmp panel.html.tmp app.html.tmp
+  rm -f server.js.tmp server.jsc.tmp core.node.tmp panel.html.tmp
   die "GitHub 下载失败。请检查服务器网络，或把 server.js / server.jsc / core.node / panel.html 与 install.sh 放同一目录再运行"
 fi
 if ! head -c 4 core.node | od -An -tx1 | grep -q '7f 45 4c 46'; then
