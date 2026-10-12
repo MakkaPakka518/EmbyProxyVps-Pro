@@ -305,6 +305,17 @@
     </div>
 
     <div class="container">
+        <div class="card" id="rateCard" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h2 style="margin:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v6M21 3h-6M3 21v-6M3 21h6"/><path d="M21 8l-6-6M3 16l6 6"/></svg> 实时速率</h2>
+                <span id="rateTotal" style="font-size:15px;font-weight:600;color:var(--primary);">--</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:16px; margin-top:12px; flex-wrap:wrap;">
+                <canvas id="rateChart" width="300" height="60" style="flex:1; min-width:220px; max-width:460px; background:var(--bg); border-radius:10px;"></canvas>
+                <div id="rateNodes" style="font-size:12px; color:var(--text-sec); flex:1; min-width:180px; line-height:1.9;"></div>
+            </div>
+        </div>
+
         <!-- 反代节点 -->
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
@@ -753,12 +764,58 @@ function confirmLogout() {
   if (confirm('确定退出登录？')) doLogout();
 }
 
+let rateTimer = null;
+function fmtRate(b) {
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB/s';
+  if (b >= 1024) return (b / 1024).toFixed(0) + ' KB/s';
+  return b + ' B/s';
+}
+function startRatePoll() {
+  if (role !== 'admin') return;
+  const card = $('rateCard'); if (card) card.style.display = '';
+  if (rateTimer) clearInterval(rateTimer);
+  const tick = async () => {
+    try {
+      const d = await api('/api/rates');
+      const rates = d.rates || {};
+      const prefixes = Object.keys(rates);
+      const cv = $('rateChart'), ctx = cv.getContext('2d');
+      const W = cv.width = cv.clientWidth * 2 || 600, H = cv.height = 60 * 2;
+      ctx.clearRect(0, 0, W, H);
+      let total = 0;
+      const lines = prefixes.map(p => {
+        const arr = rates[p].down || [];
+        const last = arr.length ? arr[arr.length - 1] : 0;
+        total += last;
+        return '<b>/' + p + '</b> ' + fmtRate(last);
+      });
+      $('rateTotal').textContent = '总下行 ' + fmtRate(total);
+      $('rateNodes').innerHTML = lines.join('&nbsp;&nbsp;') || '<span style="color:var(--text-sec);">暂无流量</span>';
+      const series = new Array(60).fill(0);
+      for (const p of prefixes) {
+        const arr = rates[p].down || [];
+        for (let i = 0; i < Math.min(60, arr.length); i++) series[i] += arr[i] || 0;
+      }
+      const max = Math.max.apply(null, series.concat([1]));
+      ctx.strokeStyle = '#0071e3'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.beginPath();
+      for (let i = 0; i < 60; i++) {
+        const x = (i / 59) * W, y = H - (series[i] / max) * (H - 10) - 5;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    } catch (e) {}
+  };
+  tick();
+  rateTimer = setInterval(tick, 2000);
+}
+
 function enterPanel() {
   $('loginPage').classList.add('hidden');
   $('panelPage').classList.remove('hidden');
   $('topbarLogo').src = 'https://raw.githubusercontent.com/MakkaPakka518/Icon/refs/heads/main/MAKKA_EMBY.JPG';
   $('accRole').textContent = '当前角色：' + (role === 'admin' ? '管理员' : '订阅者');
   loadAll();
+  startRatePoll();
 }
 
 async function init() {
