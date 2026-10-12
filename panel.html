@@ -422,10 +422,6 @@
                     <label>User-Agent（伪装 UA）</label>
                     <input type="text" id="rtFakeUa" placeholder="如 Emby/4.8.10.0 (iPhone; iOS 18.0)">
                 </div>
-                <div class="field" style="margin-top:10px; margin-bottom:0;">
-                    <label>模拟 IP（可选，抹除真实 IP 只传此 IP）</label>
-                    <input type="text" id="rtFakeIp" placeholder="如 1.2.3.4">
-                </div>
                 </div>
             </div>
             <div class="field" style="margin-top:12px;">
@@ -1216,7 +1212,6 @@ function clearFakeFields() {
   $('rtFakeDevice').value = '';
   $('rtFakeDeviceId').value = '';
   $('rtFakeUa').value = '';
-  $('rtFakeIp').value = '';
 }
 
 function openNodeModal(prefix) {
@@ -1258,7 +1253,6 @@ function openNodeModal(prefix) {
       $('rtFakeDevice').value = r.customDevice || '';
       $('rtFakeDeviceId').value = r.customDeviceId || '';
       $('rtFakeUa').value = r.customUa || '';
-      $('rtFakeIp').value = r.customIp || '';
       $('rtNodeUser').value = r.nodeUser || '';
       $('rtNodePass').value = r.nodePass || '';
       $('rtKaEnabled').classList.toggle('on', !!r.kaEnabled);
@@ -1305,7 +1299,7 @@ $('addForm').addEventListener('submit', async (e) => {
   const btn = $('rtSubmitBtn');
   btn.disabled = true; btn.textContent = '保存中…';
   try {
-    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), customIp: $('rtFakeIp').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: (function(){ const t = $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean); if ($('rtKaInherit').classList.contains('on') && !t.includes('@inherit-fake')) t.unshift('@inherit-fake'); return t; })(), shareUsers: $('rtShareUsers').value.trim() }) });
+    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: (function(){ const t = $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean); if ($('rtKaInherit').classList.contains('on') && !t.includes('@inherit-fake')) t.unshift('@inherit-fake'); return t; })(), shareUsers: $('rtShareUsers').value.trim() }) });
     toast(I.check + ' 节点已保存');
     closeNodeModal();
     loadRoutes();
