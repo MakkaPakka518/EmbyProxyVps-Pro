@@ -499,6 +499,15 @@
                     <button type="button" class="btn-ghost" onclick="addKaTplFromFields()">＋ 添加到模板列表</button>
                     <span style="font-size:12px;color:var(--text-sec);margin-left:6px;">可重复添加多个模板，保活时随机选用其中一个</span>
                 </div>
+                <div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="switch" id="rtKaInherit" onclick="this.classList.toggle('on')"></span>
+                    <span style="font-size:12px;font-weight:600;color:var(--text);">第一个模板 = 继承反代的虚拟模板</span>
+                    <span style="font-size:12px;color:var(--text-sec);">（自动使用伪装区的 Client/Device/Version/UA/DeviceId，保活与反代同一设备，不额外增加设备数）</span>
+                </div>
+                <div style="margin-top:6px; padding:8px 10px; border:1px dashed var(--border); border-radius:8px; background:rgba(127,127,127,0.06); font-size:12px; color:var(--text-sec); line-height:1.8;">
+                    <b style="color:var(--text);">如何理解：</b>勾选后，保活模板的<b style="color:var(--acc);">第 1 个模板是「继承反代」的虚拟模板</b>（不显示在下方列表，也无需填写），保活时它会以与反代完全相同的设备身份发请求。<b style="color:var(--acc);">从第 2 个模板起才是你自定义的设备</b>（点击「＋ 添加到模板列表」添加）。
+                    注意：Emby 一般限制 2~3 台设备，自定义模板请控制在 1~2 个以内，避免超出设备数限制。
+                </div>
                 <textarea id="rtKaUaTemplates" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13px;resize:vertical;margin-top:10px;" placeholder="已添加的模板列表（每行一个，随机选用，可直接微调）&#10;格式：Client | Device | Version | UA | DeviceId（DeviceId 可省略，省略则随机生成）"></textarea>
                 <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">留空则保活使用内置 SenPlayer 6.2.2 全套；保活与上方反代伪装互相独立，每次随机选用一行模板、每次随机设备 ID。</div>
                 </div>
@@ -1255,8 +1264,13 @@ function openNodeModal(prefix) {
       $('rtKaEnabled').classList.toggle('on', !!r.kaEnabled);
       $('rtKaDays').value = r.kaDays || 3;
       $('rtKaToken').value = r.kaToken || '';
-      $('rtKaUaTemplates').value = (r.kaUaTemplates || []).join('\n');
-      if ((r.kaUaTemplates || []).length) toggleKaUa(); // 已有模板时自动展开，便于查看/微调
+      {
+        const kt = (r.kaUaTemplates || []).map(x => String(x).trim()).filter(Boolean);
+        const hasInherit = kt.includes('@inherit-fake');
+        $('rtKaInherit').classList.toggle('on', hasInherit);
+        $('rtKaUaTemplates').value = kt.filter(x => x !== '@inherit-fake').join('\n');
+        if (kt.length) toggleKaUa(); // 已有模板时自动展开，便于查看/微调
+      }
       $('rtShareUsers').value = r.shareUsers || '';
       selectedIcon = r.icon || '';
       if (selectedIcon) $('rtIconSearch').value = selectedIcon;
@@ -1291,7 +1305,7 @@ $('addForm').addEventListener('submit', async (e) => {
   const btn = $('rtSubmitBtn');
   btn.disabled = true; btn.textContent = '保存中…';
   try {
-    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), customIp: $('rtFakeIp').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean), shareUsers: $('rtShareUsers').value.trim() }) });
+    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), customIp: $('rtFakeIp').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: (function(){ const t = $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean); if ($('rtKaInherit').classList.contains('on') && !t.includes('@inherit-fake')) t.unshift('@inherit-fake'); return t; })(), shareUsers: $('rtShareUsers').value.trim() }) });
     toast(I.check + ' 节点已保存');
     closeNodeModal();
     loadRoutes();
