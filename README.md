@@ -10,7 +10,7 @@
 - **源站保护**：节点源站地址默认隐藏（点击才可查看），**订阅用户不可见源站地址**，也无测速权限
 - **伪装设备请求头**：每个节点可开启伪装，把该节点的客户端/版本/设备名/UA 整体替换成指定 Emby 客户端（预设模板或手动填写），请求头、URL 参数、请求体、PlaybackInfo 响应身份字段全部改写；还支持**模拟 IP**（抹除真实客户端/VPS 链路 IP，只传自定义伪装 IP）
 - **播放统计图**：Chart.js 图表 —— 过去 7 天播放趋势折线 + 今日各节点播放柱状图
-- **部署**：单文件 `server.js` + 单文件 `panel.html`，零依赖，systemd 常驻
+- **部署**：四文件 `server.js`（薄入口）+ `server.jsc`（V8 字节码）+ `core.node`（原生核心）+ `panel.html`，安装脚本自动装固定 Node v22.23.2 + bytenode，systemd 常驻
 
 ---
 
@@ -45,7 +45,10 @@
 
 ```
 emby-proxy/
-├── server.js          # 主程序（零依赖，仅用 Node 原生模块）
+├── server.js          # 薄入口（加载字节码，无业务逻辑）
+├── server.jsc         # 全部业务逻辑（V8 字节码，不可读不可改）
+├── core.node          # 原生二进制核心（C++ 编译，核心算法不可读）
+
 ├── panel.html         # 管理面板前端（iOS 风格）
 ├── data/
 │   ├── config.json    # 管理员密钥 / 网页密码 / 订阅者 / 前后端域名 / 网络优先
@@ -60,7 +63,7 @@ emby-proxy/
 
 ### 方式一：一键脚本（推荐）
 
-把 `install.sh`、`server.js`、`panel.html` 三个文件放同一目录，然后：
+把 `install.sh`、`server.js`、`server.jsc`、`core.node`、`panel.html` 五个文件放同一目录，然后：
 
 ```bash
 sudo bash install.sh
@@ -72,7 +75,9 @@ sudo bash install.sh
 curl -sSL https://raw.githubusercontent.com/MakkaPakka518/EmbyProxyVps-Pro/refs/heads/main/install.sh | bash
 ```
 
-脚本自动完成全部步骤：检测 Node.js → 下载程序文件 → 生成管理密钥 → 初始化配置 → 注册 systemd（开机自启 + 崩溃自动重启）→ 验证面板 → 输出面板地址和管理密码。
+脚本自动完成全部步骤：**下载并安装固定版本 Node.js v22.23.2**（字节码绑定该版本，脚本自动装，无需手动安装）→ 安装 bytenode 依赖 → 下载程序文件 → 生成管理密钥 → 初始化配置 → 注册 systemd（开机自启 + 崩溃自动重启）→ 验证面板 → 输出面板地址和管理密码。
+
+> 环境要求：**x86_64**（amd64）架构的 Linux 服务器（Debian/Ubuntu/CentOS 等均可）；ARM 服务器暂不支持。
 
 跑完记下输出的**面板地址**和**管理密码**，浏览器打开 `http://服务器IP:端口/` 输入密码即可登录。已安装过再跑一遍会保留原有配置，可当升级用。
 
@@ -94,7 +99,7 @@ sudo bash install.sh uninstall
 
 #### 环境要求
 
-任意 Node.js ≥ 12（已实测 v22），零依赖，无需 `npm install`。
+Node.js v22.23.2（安装脚本自动下载，字节码绑定该版本）；需 `npm install bytenode`（安装脚本自动完成）。
 
 ### 第一步：建目录、放文件
 
