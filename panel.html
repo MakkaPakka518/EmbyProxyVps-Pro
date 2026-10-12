@@ -385,6 +385,36 @@
                     </select>
                     <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">IPv6 优先适合纯 IPv6 / 双栈机器且源站支持 IPv6 的场景；目标无对应地址族时自动回退。单个节点可在「反代节点 → 编辑」中单独覆盖。</div>
                 </div>
+                <div style="border-top:1px dashed var(--border); margin:6px 0 14px; padding-top:14px;">
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                        <label style="font-size:14px;font-weight:600;margin:0;">通知设置（Bark · iOS 系统通知）</label>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-sec);margin-bottom:10px;line-height:1.6;">手机 App Store 免费安装 <b>Bark</b>，复制你的设备 Key 填到这里（形如 <code>xxxxxxxx</code>）。保活成功 / 失败会自动推送到 iOS 通知栏。</div>
+                    <div class="row2" style="margin-bottom:10px;">
+                        <div class="field">
+                            <label>Bark 设备 Key</label>
+                            <input id="barkKey" placeholder="粘贴 Bark 设备 Key（留空不修改）">
+                        </div>
+                        <div class="field">
+                            <label>推送级别</label>
+                            <select id="barkLevel">
+                                <option value="active">active（常规）</option>
+                                <option value="timeSensitive">timeSensitive（时效）</option>
+                                <option value="critical">critical（强提醒）</option>
+                                <option value="passive">passive（静默）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" style="margin-bottom:10px;">
+                        <label>Bark 服务地址（默认官方 api.day.app，自建才改）</label>
+                        <input id="barkServer" placeholder="https://api.day.app">
+                    </div>
+                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                        <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="barkNotify" checked> 启用 Bark 通知</label>
+                        <button class="btn-ghost" onclick="testNotify('bark')">测试 Bark 通知</button>
+                        <button class="btn-ghost" onclick="testNotify('tg')">测试 Telegram</button>
+                    </div>
+                </div>
                 <button class="btn-submit" onclick="saveConfig()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg> 保存反代配置</button>
             </div>
         </div>
@@ -852,7 +882,19 @@ async function loadConfig() {
     $('cfgFrontend').value = data.frontendDomain || '';
     $('cfgBackend').value = data.backendDomain || '';
     $('cfgNetPref').value = ['auto', 'v6', 'v4'].includes(data.networkPreference) ? data.networkPreference : 'auto';
+    $('barkKey').value = data.barkKey === '已配置' ? '（已配置，粘贴新 Key 可更换）' : '';
+    $('barkServer').value = data.barkServer || 'https://api.day.app';
+    $('barkLevel').value = ['active', 'timeSensitive', 'critical', 'passive'].includes(data.barkLevel) ? data.barkLevel : 'active';
+    $('barkNotify').checked = data.barkNotify !== false;
   } catch (e) {}
+}
+
+async function testNotify(type) {
+  if (role !== 'admin') return toast(I.warn + ' 仅管理员可操作');
+  try {
+    const r = await api('/api/test-notify', { method: 'POST', body: JSON.stringify({ type }) });
+    toast(r.success ? I.check + ' ' + (r.msg || '已发送') : I.warn + ' ' + (r.msg || '发送失败'));
+  } catch (e) { toast(I.warn + ' 测试请求失败'); }
 }
 
 /* ============ 节点级自动保活 ============ */
@@ -1025,7 +1067,10 @@ function toggleCfg() {
 async function saveConfig() {
   if (role !== 'admin') return toast(I.warn + ' 仅管理员可操作');
   try {
-    await api('/api/config', { method: 'POST', body: JSON.stringify({ frontendDomain: $('cfgFrontend').value.trim(), backendDomain: $('cfgBackend').value.trim(), networkPreference: $('cfgNetPref').value }) });
+    const barkKeyVal = $('barkKey').value.trim();
+    const payload = { frontendDomain: $('cfgFrontend').value.trim(), backendDomain: $('cfgBackend').value.trim(), networkPreference: $('cfgNetPref').value, barkServer: $('barkServer').value.trim(), barkNotify: $('barkNotify').checked, barkLevel: $('barkLevel').value };
+    if (barkKeyVal && !barkKeyVal.startsWith('（')) payload.barkKey = barkKeyVal;
+    await api('/api/config', { method: 'POST', body: JSON.stringify(payload) });
     toast(I.check + ' 反代配置已保存');
   } catch (e) { toast(I.warn + ' 保存失败'); }
 }
