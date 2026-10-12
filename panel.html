@@ -380,10 +380,11 @@
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
                     <div style="font-size:14px; font-weight:600; color:var(--text-sec);">伪装设备请求头</div>
                     <label class="switch-label" style="margin:0;">
-                        <span class="switch" id="rtFake" onclick="this.classList.toggle('on')"></span> 开启伪装
+                        <span class="switch" id="rtFake" onclick="toggleFakePanel(this)"></span> 开启伪装
                     </label>
                 </div>
                 <div class="fake-tip">把该节点请求伪装成指定 Emby 客户端设备（UA / 授权头 / 请求体身份字段全部改写）。</div>
+                <div id="rtFakePanel" style="display:none;">
                 <div class="field" style="margin-bottom:10px;">
                     <label>快速模板（可选）</label>
                     <select id="rtFakeTpl" onchange="applyFakeTpl(this.value)">
@@ -424,6 +425,7 @@
                 <div class="field" style="margin-top:10px; margin-bottom:0;">
                     <label>模拟 IP（可选，抹除真实 IP 只传此 IP）</label>
                     <input type="text" id="rtFakeIp" placeholder="如 1.2.3.4">
+                </div>
                 </div>
             </div>
             <div class="field" style="margin-top:12px;">
@@ -1179,8 +1181,14 @@ function genUuid() {
     return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
   });
 }
+function toggleFakePanel(el) {
+  el.classList.toggle('on');
+  const on = el.classList.contains('on');
+  $('rtFakePanel').style.display = on ? 'block' : 'none';
+}
 function clearFakeFields() {
   $('rtFake').classList.remove('on');
+  $('rtFakePanel').style.display = 'none';
   $('rtFakeTpl').value = '';
   $('rtFakeClient').value = '';
   $('rtFakeVersion').value = '';
@@ -1223,6 +1231,7 @@ function openNodeModal(prefix) {
       $('rtNetPref').value = r.v6 || 'auto';
       $('rtCache').classList.toggle('on', !!r.cache_img);
       $('rtFake').classList.toggle('on', !!r.fake);
+      $('rtFakePanel').style.display = r.fake ? 'block' : 'none';
       $('rtFakeClient').value = r.customClient || '';
       $('rtFakeVersion').value = r.customVersion || '';
       $('rtFakeDevice').value = r.customDevice || '';
