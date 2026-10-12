@@ -529,7 +529,7 @@
 <!-- 保活结果弹窗 -->
 <div id="kaModal" class="modal-mask" style="display:none;">
     <div class="modal-box" style="max-width:440px;">
-        <h2 id="kaModalTitle">保活结果</h2>
+        <h2 id="kaModalTitle">后台观看</h2>
         <div id="kaModalBody" style="font-size:13px;line-height:1.9;max-height:60vh;overflow:auto;color:var(--text);"></div>
         <div style="display:flex;justify-content:flex-end;margin-top:16px;">
             <button type="button" class="btn-ghost" onclick="closeKaModal()">关闭</button>
@@ -747,7 +747,7 @@ function kaFmtRemain(ms) {
 function updateKaCountdown() {
   document.querySelectorAll('.ka-cd[data-ka-next]').forEach(el => {
     const next = parseInt(el.getAttribute('data-ka-next'), 10);
-    if (!next) { el.textContent = '待首次执行'; return; }
+    if (!next) { el.textContent = '待排期'; return; }
     const remain = next - Date.now();
     el.textContent = remain <= 0 ? '已到期，等待执行' : kaFmtRemain(remain) + '后';
   });
@@ -768,7 +768,7 @@ async function pollKaNotices() {
     for (const n of list) {
       if (n.time && n.time > lastKaNoticeT) {
         lastKaNoticeT = Math.max(lastKaNoticeT, n.time);
-        toast((n.result === '成功' ? I.check : I.warn) + ' 保活' + (n.result === '成功' ? '成功' : '失败') + ' /' + escapeHtml(n.prefix || '') + '：' + escapeHtml(n.detail || ''));
+        toast((n.result === '成功' ? I.check : I.warn) + ' 观看' + (n.result === '成功' ? '完成' : '中断') + ' /' + escapeHtml(n.prefix || '') + '：' + escapeHtml(n.detail || ''));
       }
     }
   } catch (e) {}
@@ -784,7 +784,7 @@ function addKaTpl(t) {
 
 async function kaNodeRun(prefix) {
   if (role !== 'admin') return toast(I.warn + ' 仅管理员可操作');
-  showKaResult('立即保活', null, '正在对 /' + escapeHtml(prefix) + ' 执行完整保活（登录 → 浏览 → 拉流 → 播放 → 清理）…');
+  showKaResult('后台观看', null, '正在打开 /' + escapeHtml(prefix) + ' 的片库…');
   // 执行期间每 1.5s 轮询实时进度，避免看起来像卡住
   const poll = setInterval(async () => {
     try {
@@ -795,11 +795,11 @@ async function kaNodeRun(prefix) {
   try {
     const r = await api('/api/keepalive/run', { method: 'POST', body: JSON.stringify({ prefix, manual: true }) });
     clearInterval(poll);
-    showKaResult('立即保活 · /' + prefix, r.ok, r.msg, r.steps || []);
+    showKaResult('后台观看 · /' + prefix, r.ok, r.msg, r.steps || []);
     loadKaStatus();
   } catch (e) {
     clearInterval(poll);
-    showKaResult('立即保活', false, '请求失败: ' + (e.message || ''));
+    showKaResult('后台观看', false, '请求失败: ' + (e.message || ''));
   }
 }
 
@@ -825,12 +825,12 @@ function renderKaLive(d) {
   if (!d || !d.running) return;
   const pct = Math.max(0, Math.min(100, Math.round(d.progress || 0)));
   let now = '';
-  if (d.mediaTitle) now = '<div style="margin-top:6px;font-size:12px;color:var(--accent,#3478f6);font-weight:600;text-align:center;">正在模拟看：' + escapeHtml(d.mediaTitle) + '</div>';
+  if (d.mediaTitle) now = '<div style="margin-top:6px;font-size:12px;color:var(--accent,#3478f6);font-weight:600;text-align:center;">正在观看《' + escapeHtml(d.mediaTitle) + '》</div>';
   let html = kaRingHtml(pct, '#34c759')
-    + '<div style="margin-top:-4px;font-size:12px;color:var(--text-sec);text-align:center;">' + escapeHtml(d.current || '执行中…') + '</div>'
+    + '<div style="margin-top:-4px;font-size:12px;color:var(--text-sec);text-align:center;">' + escapeHtml(d.current || '正在连接…') + '</div>'
     + now;
   if (d.steps && d.steps.length) {
-    html += '<div style="margin-top:10px;font-weight:600;">已完成 ' + d.steps.length + ' 步：</div>';
+    html += '<div style="margin-top:10px;font-weight:600;">已完成：</div>';
     d.steps.forEach(x => { html += '<div><span style="color:' + (x.ok ? '#34c759' : '#ff3b30') + '">' + (x.ok ? '✓' : '✗') + '</span> ' + escapeHtml(x.name) + '</div>'; });
   }
   $('kaModalBody').innerHTML = html;
@@ -842,7 +842,7 @@ function showKaResult(title, ok, msg, steps) {
   if (ok === null) { html = '<div style="color:var(--text-sec);">' + escapeHtml(msg || '') + '</div>'; }
   else {
     html = kaRingHtml(100, ok ? '#34c759' : '#ff3b30')
-      + '<div style="margin-top:-4px;margin-bottom:10px;text-align:center;">结果: <b style="color:' + (ok ? '#34c759' : '#ff3b30') + '">' + (ok ? '成功' : '失败') + '</b> · ' + escapeHtml(msg || '') + '</div>';
+      + '<div style="margin-top:-4px;margin-bottom:10px;text-align:center;">结果: <b style="color:' + (ok ? '#34c759' : '#ff3b30') + '">' + (ok ? '已完成' : '中断') + '</b> · ' + escapeHtml(msg || '') + '</div>';
     (steps || []).forEach(x => { html += '<div><span style="color:' + (x.ok ? '#34c759' : '#ff3b30') + '">' + (x.ok ? '✓' : '✗') + '</span> ' + escapeHtml(x.name) + ': ' + escapeHtml(x.detail) + '</div>'; });
   }
   $('kaModalBody').innerHTML = html;
@@ -977,15 +977,15 @@ function renderRoutes() {
           : '<span class="badge">关闭</span>'}
       </div>
       <div class="info-row">
-        <span class="info-label">保活</span>
+        <span class="info-label">后台观看</span>
         ${r.kaEnabled
           ? `<span class="badge" style="background:rgba(52,199,89,.12);color:#34c759;">${(parseFloat(r.kaDays) || 3)}天</span>`
           : '<span class="badge">关闭</span>'}
         ${kaStatus && kaStatus[r.prefix] && kaStatus[r.prefix].lastRun
-          ? `<span class="entry-text" style="color:var(--text-sec);">上次: ${escapeHtml(kaStatus[r.prefix].lastResult || '')}</span>`
+          ? `<span class="entry-text" style="color:var(--text-sec);">上次: ${escapeHtml(kaStatus[r.prefix].lastResult === '成功' ? '已观看' : (kaStatus[r.prefix].lastResult === '失败' ? '中断' : (kaStatus[r.prefix].lastResult || '')))}</span>`
           : ''}
         ${r.kaEnabled && kaStatus && kaStatus[r.prefix]
-          ? `<span class="entry-text ka-cd" data-ka-next="${kaStatus[r.prefix].nextDue || 0}" style="color:var(--text-sec);display:block;font-size:12px;">待首次执行</span>`
+          ? `<span class="entry-text ka-cd" data-ka-next="${kaStatus[r.prefix].nextDue || 0}" style="color:var(--text-sec);display:block;font-size:12px;">待排期</span>`
           : ''}
       </div>
       <div class="info-row">
@@ -998,7 +998,7 @@ function renderRoutes() {
       </div>
       <div class="card-footer">
         ${pingBadge}
-        ${isAdmin ? `<button class="btn-dns" onclick="kaNodeRun('${escapeHtml(r.prefix)}')" title="立即对该节点执行一次完整保活（登录→浏览→拉流→播放→清理）">${I.bolt} 保活</button>` : ''}
+        ${isAdmin ? `<button class="btn-dns" onclick="kaNodeRun('${escapeHtml(r.prefix)}')" title="立即开始后台观看">${I.bolt} 后台观看</button>` : ''}
         ${isAdmin ? `<button class="btn-dns" onclick="rexImport('${escapeHtml(r.prefix)}')" title="生成 Rex 一键导入链接">${I.box} Rex导入</button>` : ''}
         <button class="btn-dns" onclick="copyTxt('${location.origin}/${escapeHtml(r.prefix)}')" title="复制入口链接">${I.copy} 复制</button>
         ${adminBtns}
