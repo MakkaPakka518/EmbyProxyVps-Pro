@@ -943,7 +943,12 @@ async function pollKaNotices() {
     for (const n of list) {
       if (n.time && n.time > lastKaNoticeT) {
         lastKaNoticeT = Math.max(lastKaNoticeT, n.time);
-        toast((n.result === '成功' ? I.check : I.warn) + ' 观看' + (n.result === '成功' ? '完成' : '中断') + ' /' + escapeHtml(n.prefix || '') + '：' + escapeHtml(n.detail || ''));
+        const nt = (n.result === '成功' ? '观看完成' : '观看中断') + ' /' + (n.prefix || '') + '：' + (n.detail || '');
+        toast((n.result === '成功' ? I.check : I.warn) + ' ' + nt);
+        // 安卓 APK 系统级通知（WebView 原生桥，面板内轮询到新保活结果即弹系统通知栏）
+        if (window.EmbyNative && window.EmbyNative.notify) {
+          try { window.EmbyNative.notify('Emby 反代面板', '保活' + (n.result === '成功' ? '成功' : '失败') + ' /' + (n.prefix || '') + '：' + (n.detail || '')); } catch (e) {}
+        }
       }
     }
   } catch (e) {}
