@@ -372,6 +372,17 @@
                         <span class="switch on" id="cfgTgNotify" onclick="this.classList.toggle('on')"></span> 保活通知
                     </label>
                 </div>
+                <div style="border-top:1px dashed var(--border); margin-top:16px; padding-top:14px;">
+                    <h3 style="margin:0 0 10px; font-size:15px;">APP API（移动端 APP / Shell 终端）</h3>
+                    <div style="font-size:13px;color:var(--text-sec);margin-bottom:12px;line-height:1.7;">生成后可用移动端 APP 连接查看并管理面板，内置 Shell 终端可在 VPS 上直接执行命令（含一键部署）。Key 即管理员权限，请勿泄露。</div>
+                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+                        <input id="cfgAppKey" readonly style="flex:1; min-width:180px; background:rgba(255,255,255,.05); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; font-family:monospace; color:var(--text);" placeholder="点击「生成」创建">
+                        <button type="button" class="btn-ghost" onclick="genAppKey()">生成</button>
+                        <button type="button" class="btn-ghost" onclick="copyAppKey()">复制</button>
+                        <button type="button" class="btn-ghost" onclick="revokeAppKey()">重置</button>
+                        <button type="button" class="btn-submit" onclick="window.open('/app','_blank')">打开 APP</button>
+                    </div>
+                </div>
                 <button class="btn-submit" onclick="saveConfig()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg> 保存反代配置</button>
             </div>
         </div>
@@ -874,6 +885,35 @@ function confetti(kind) {
 }
 
 /* ============ 反代配置（前后端分离） ============ */
+
+/* ---- APP API（生成/复制/重置） ---- */
+async function loadAppKey() {
+  if (role !== 'admin') { $('cfgAppKey').value = ''; return; }
+  try {
+    const d = await api('/api/appkey');
+    $('cfgAppKey').value = d.key || '';
+  } catch (e) {}
+}
+async function genAppKey() {
+  try {
+    const d = await api('/api/appkey', { method: 'POST', body: JSON.stringify({ action: 'generate' }) });
+    $('cfgAppKey').value = d.key || '';
+    toast(I.check + ' APP API Key 已生成');
+  } catch (e) { toast(I.warn + ' 生成失败'); }
+}
+async function revokeAppKey() {
+  if (!confirm('确定重置？旧 Key 立即失效，所有已连接的 APP 断开。')) return;
+  try {
+    await api('/api/appkey', { method: 'POST', body: JSON.stringify({ action: 'revoke' }) });
+    $('cfgAppKey').value = '';
+    toast(I.check + ' 已重置');
+  } catch (e) { toast(I.warn + ' 重置失败'); }
+}
+function copyAppKey() {
+  const v = $('cfgAppKey').value;
+  if (!v) return toast(I.warn + ' 请先生成');
+  navigator.clipboard.writeText(v).then(() => toast(I.check + ' 已复制')).catch(() => toast(I.warn + ' 复制失败'));
+}
 async function loadConfig() {
   if (role !== 'admin') { $('cfgFrontend').value = ''; $('cfgBackend').value = ''; $('cfgNetPref').value = 'auto'; $('cfgTgToken').value = ''; $('cfgTgChatId').value = ''; $('cfgTgNotify').classList.add('on'); return; }
   try {
@@ -885,6 +925,7 @@ async function loadConfig() {
     $('cfgTgToken').placeholder = data.tgToken ? '已配置（留空保持）' : '@BotFather 创建获取';
     $('cfgTgChatId').value = data.tgChatId || '';
     $('cfgTgNotify').classList.toggle('on', data.tgNotify !== false);
+    loadAppKey();
   } catch (e) {}
 }
 
