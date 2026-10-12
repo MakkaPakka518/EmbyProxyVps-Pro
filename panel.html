@@ -488,11 +488,18 @@
                     <label>User-Agent（完整 UA）</label>
                     <input type="text" id="rtKaUa" placeholder="如 SenPlayer/6.2.2 (iPhone; iOS 17.5; Scale/3.00)">
                 </div>
+                <div class="field" style="margin-top:10px; margin-bottom:0;">
+                    <label>Device ID（设备唯一标识，留空自动随机生成并绑定该模板）</label>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="text" id="rtKaDeviceId" placeholder="如 D38B406A-690B-4979-8F4E-106C2896B2F2" style="flex:1; min-width:0;">
+                        <button type="button" class="btn-ghost" style="padding:8px 12px; font-size:12px; flex-shrink:0;" onclick="$('rtKaDeviceId').value = genUuid()">随机生成</button>
+                    </div>
+                </div>
                 <div style="margin-top:10px;">
                     <button type="button" class="btn-ghost" onclick="addKaTplFromFields()">＋ 添加到模板列表</button>
                     <span style="font-size:12px;color:var(--text-sec);margin-left:6px;">可重复添加多个模板，保活时随机选用其中一个</span>
                 </div>
-                <textarea id="rtKaUaTemplates" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13px;resize:vertical;margin-top:10px;" placeholder="已添加的模板列表（每行一个，随机选用，可直接微调）&#10;格式：Client | Device | Version | UA"></textarea>
+                <textarea id="rtKaUaTemplates" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13px;resize:vertical;margin-top:10px;" placeholder="已添加的模板列表（每行一个，随机选用，可直接微调）&#10;格式：Client | Device | Version | UA | DeviceId（DeviceId 可省略，省略则随机生成）"></textarea>
                 <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">留空则保活使用内置 SenPlayer 6.2.2 全套；保活与上方反代伪装互相独立，每次随机选用一行模板、每次随机设备 ID。</div>
                 </div>
             </div>
@@ -1162,11 +1169,16 @@ function applyKaTpl(key) {
   $('rtKaVersion').value = t.version;
   $('rtKaDevice').value = t.device;
   $('rtKaUa').value = t.ua;
+  // 选模板即生成独立 DeviceId：多个模板 = 多个设备，避免所有人/所有模板共用同一套
+  $('rtKaDeviceId').value = genUuid();
 }
 function addKaTplFromFields() {
   const parts = ['rtKaClient', 'rtKaDevice', 'rtKaVersion', 'rtKaUa'].map(id => $(id).value.trim());
-  if (!parts.some(Boolean)) return toast(I.warn + ' 请先选择快速模板或填写字段');
-  const line = [parts[0] || ' ', parts[1] || ' ', parts[2] || ' ', parts[3] || ' '].join(' | ');
+  const did = $('rtKaDeviceId').value.trim();
+  if (!parts.some(Boolean) && !did) return toast(I.warn + ' 请先选择快速模板或填写字段');
+  const lineParts = [parts[0] || ' ', parts[1] || ' ', parts[2] || ' ', parts[3] || ' '];
+  if (did) lineParts.push(did);
+  const line = lineParts.join(' | ');
   const ta = $('rtKaUaTemplates');
   const lines = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
   if (!lines.includes(line)) lines.push(line);
