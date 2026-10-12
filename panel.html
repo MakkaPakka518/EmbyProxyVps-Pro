@@ -305,6 +305,19 @@
             </div>
         </div>
 
+        <!-- 移动端 APP（独立卡片，始终可见） -->
+        <div class="card" style="border:1px solid rgba(88,101,242,.45); background:linear-gradient(135deg, rgba(88,101,242,.12), rgba(88,101,242,.03));">
+            <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg> 移动端 APP &amp; Shell 终端</h2>
+            <div style="font-size:13px;color:var(--text-sec);margin:8px 0 14px;line-height:1.7;">① 点「生成」创建口令 → ② 手机打开 <b>/app</b>（可添加到主屏当 APP）→ ③ 填 <b>面板地址 + 口令</b> 即可查看和管理面板；内置 <b>Shell 终端</b> 可直接在 VPS 上执行命令（含一键部署）。口令等同管理员权限，请勿泄露。</div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+                <input id="cfgAppKey" readonly style="flex:1; min-width:180px; background:rgba(255,255,255,.06); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; font-family:monospace; color:var(--text);" placeholder="点击「生成」创建">
+                <button type="button" class="btn-ghost" onclick="genAppKey()">生成</button>
+                <button type="button" class="btn-ghost" onclick="copyAppKey()">复制</button>
+                <button type="button" class="btn-ghost" onclick="revokeAppKey()">重置</button>
+                <button type="button" class="btn-submit" onclick="window.open('/app','_blank')">打开 APP</button>
+            </div>
+        </div>
+
         <!-- 订阅者 -->
         <div class="card" id="subCard">
             <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9.5" cy="13" r="1" fill="currentColor"/><circle cx="14.5" cy="13" r="1" fill="currentColor"/><path d="M2 13v3M22 13v3"/></svg> 订阅者管理</h2>
@@ -371,17 +384,6 @@
                     <label class="switch-label" style="margin-bottom:14px;">
                         <span class="switch on" id="cfgTgNotify" onclick="this.classList.toggle('on')"></span> 保活通知
                     </label>
-                </div>
-                <div style="border-top:1px dashed var(--border); margin-top:16px; padding-top:14px;">
-                    <h3 style="margin:0 0 10px; font-size:15px;">APP API（移动端 APP / Shell 终端）</h3>
-                    <div style="font-size:13px;color:var(--text-sec);margin-bottom:12px;line-height:1.7;">生成后可用移动端 APP 连接查看并管理面板，内置 Shell 终端可在 VPS 上直接执行命令（含一键部署）。Key 即管理员权限，请勿泄露。</div>
-                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
-                        <input id="cfgAppKey" readonly style="flex:1; min-width:180px; background:rgba(255,255,255,.05); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; font-family:monospace; color:var(--text);" placeholder="点击「生成」创建">
-                        <button type="button" class="btn-ghost" onclick="genAppKey()">生成</button>
-                        <button type="button" class="btn-ghost" onclick="copyAppKey()">复制</button>
-                        <button type="button" class="btn-ghost" onclick="revokeAppKey()">重置</button>
-                        <button type="button" class="btn-submit" onclick="window.open('/app','_blank')">打开 APP</button>
-                    </div>
                 </div>
                 <button class="btn-submit" onclick="saveConfig()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg> 保存反代配置</button>
             </div>
