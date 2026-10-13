@@ -623,6 +623,9 @@
             <label class="switch-label">
                 <span class="switch" id="rtCache" onclick="this.classList.toggle('on')"></span> 开启海报及静态资源缓存
             </label>
+            <label class="switch-label">
+                <span class="switch" id="rtDlTrick" onclick="this.classList.toggle('on')"></span> 下载伪装：显示下载按钮 + 下载请求伪装为缓存流（绕过服务端禁下载）
+            </label>
             <button type="submit" class="btn-submit" id="rtSubmitBtn" style="padding:14px 20px;">保存部署</button>
         </form>
     </div>
@@ -1422,6 +1425,7 @@ function openNodeModal(prefix) {
   $('rtNetPref').value = 'auto';
   $('rtShareUsers').value = '';
   $('rtCache').classList.remove('on');
+  $('rtDlTrick').classList.remove('on');
   $('targetInputs').innerHTML = '';
   addTargetRow();
   selectedIcon = '';
@@ -1444,6 +1448,7 @@ function openNodeModal(prefix) {
       $('rtMode').value = r.mode || 'off';
       $('rtNetPref').value = r.v6 || 'auto';
       $('rtCache').classList.toggle('on', !!r.cache_img);
+      $('rtDlTrick').classList.toggle('on', !!r.dlTrick);
       $('rtFake').classList.toggle('on', !!r.fake);
       $('rtFakePanel').style.display = r.fake ? 'block' : 'none';
       $('rtFakeClient').value = r.customClient || '';
@@ -1493,11 +1498,12 @@ $('addForm').addEventListener('submit', async (e) => {
   const mode = $('rtMode').value;
   const v6 = $('rtNetPref').value;
   const cache = $('rtCache').classList.contains('on');
+  const dlTrick = $('rtDlTrick').classList.contains('on');
   const fake = $('rtFake').classList.contains('on');
   const btn = $('rtSubmitBtn');
   btn.disabled = true; btn.textContent = '保存中…';
   try {
-    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: (function(){ const t = $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean); if ($('rtKaInherit').classList.contains('on') && !t.includes('@inherit-fake')) t.unshift('@inherit-fake'); return t; })(), shareUsers: $('rtShareUsers').value.trim() }) });
+    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, dlTrick, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: (function(){ const t = $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean); if ($('rtKaInherit').classList.contains('on') && !t.includes('@inherit-fake')) t.unshift('@inherit-fake'); return t; })(), shareUsers: $('rtShareUsers').value.trim() }) });
     toast(I.check + ' 节点已保存');
     closeNodeModal();
     loadRoutes();
