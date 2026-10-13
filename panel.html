@@ -723,6 +723,26 @@
                     <button class="btn-submit" onclick="saveKey()" style="padding:11px 18px;">保存密钥</button>
                 </div>
             </div>
+            <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-size:13px;font-weight:600;color:var(--text);">反代 Token</span>
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text-sec);">
+                        <input type="checkbox" id="ptOn" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer;"> 开启
+                    </label>
+                </div>
+                <div style="font-size:12px;color:var(--text-sec);margin-bottom:10px;line-height:1.7;">开启后所有节点链接需带 <b style="color:var(--accent);">/密钥/</b> 前缀才可反代；直接访问不带前缀的路径会跳转 <b style="color:var(--accent);">/catch</b> 并记录来访 IP。</div>
+                <div style="display:flex; gap:10px;">
+                    <input type="text" id="ptKey" placeholder="自定义密钥（3-32 位字母数字，如 lhazkj）" style="flex:1; padding:11px 14px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:14px;">
+                    <button class="btn-submit" onclick="saveProxyToken()" style="padding:11px 18px;">保存</button>
+                </div>
+                <div style="margin-top:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="font-size:13px;font-weight:600;color:var(--text);">来访记录 IP</span>
+                        <button class="btn-ghost" style="font-size:12px;padding:5px 12px;" onclick="loadPtHits()">刷新</button>
+                    </div>
+                    <div id="ptHits" style="font-size:12px;color:var(--text-sec);">加载中…</div>
+                </div>
+            </div>
             <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px; display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:13px; color:var(--text-sec);">退出当前登录</span>
                 <button class="btn-danger" onclick="confirmLogout()" style="padding:8px 16px; font-size:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg> 退出</button>
@@ -1087,7 +1107,7 @@ function rexImport(prefix) {
 function renderRexLink() {
   const u = new URL(location.origin);
   const scheme = u.protocol.replace(':', '');
-  const host = u.hostname + '/' + String($('rexPrefix').value || '').trim();
+  const host = u.hostname + '/' + (PT.enabled ? PT.key + '/' : '') + String($('rexPrefix').value || '').trim();
   const port = u.port || (scheme === 'https' ? '443' : '80');
   const username = encodeURIComponent(String($('rexUser').value || '').trim());
   const password = encodeURIComponent(String($('rexPass').value || '').trim());
@@ -1253,13 +1273,13 @@ function renderRoutes() {
       </div>
       <div class="info-row">
         <span class="info-label">入口</span>
-        <span style="display:flex;align-items:center;gap:6px;min-width:0;"><span class="eye-btn" onclick="toggleEye(this)" title="显示/隐藏入口">${I.eye}</span><span class="entry-text entry-masked" onclick="copyTxt('${location.origin}/${escapeHtml(r.prefix)}')" title="点击复制入口链接">${location.origin}/${escapeHtml(r.prefix)}</span></span>
+        <span style="display:flex;align-items:center;gap:6px;min-width:0;"><span class="eye-btn" onclick="toggleEye(this)" title="显示/隐藏入口">${I.eye}</span><span class="entry-text entry-masked" onclick="copyTxt('${entryUrl(escapeHtml(r.prefix))}')" title="点击复制入口链接">${entryUrl(escapeHtml(r.prefix))}</span></span>
       </div>
       <div class="card-footer">
         ${pingBadge}
         ${isAdmin ? `<button class="btn-dns" onclick="kaNodeRun('${escapeHtml(r.prefix)}')" title="立即开始后台观看">${I.bolt} 后台观看</button>` : ''}
         ${isAdmin ? `<button class="btn-dns" onclick="rexImport('${escapeHtml(r.prefix)}')" title="生成 Rex 一键导入链接">${I.box} Rex导入</button>` : ''}
-        <button class="btn-dns" onclick="copyTxt('${location.origin}/${escapeHtml(r.prefix)}')" title="复制入口链接">${I.copy} 复制</button>
+        <button class="btn-dns" onclick="copyTxt('${entryUrl(escapeHtml(r.prefix))}')" title="复制入口链接">${I.copy} 复制</button>
         ${adminBtns}
       </div>
     </div>
@@ -1728,6 +1748,8 @@ function openAccount() {
   if (role) $('accRole').textContent = '当前角色：' + (role === 'admin' ? '管理员' : '订阅者');
   switchAccTab('me');
   $('accountModal').style.display = 'flex';
+  loadPtState();
+  loadPtHits();
 }
 function closeAccount() {
   $('accountModal').style.display = 'none';
@@ -1755,6 +1777,59 @@ async function saveKey() {
     setTimeout(() => location.reload(), 600);
   } catch (e) { toast(I.warn + ' 修改失败，请检查密钥长度'); }
 }
+
+/* ============ 反代 Token ============ */
+let PT = { enabled: false, key: '' };
+function entryUrl(prefix) {
+  return `${location.origin}/${PT.enabled ? PT.key + '/' : ''}${prefix}`;
+}
+async function loadPtState() {
+  try {
+    const r = await api('/api/proxytoken');
+    if (r.success) PT = { enabled: !!r.enabled, key: r.key || '' };
+  } catch (e) {}
+  const on = $('ptOn');
+  if (on) on.checked = PT.enabled;
+  const k = $('ptKey');
+  if (k) k.value = PT.key || '';
+}
+async function saveProxyToken() {
+  if (role !== 'admin') return toast(I.warn + ' 仅管理员可设置反代 Token');
+  const enabled = $('ptOn').checked;
+  const key = $('ptKey').value.trim();
+  if (enabled && !/^[A-Za-z0-9]{3,32}$/.test(key)) return toast(I.warn + ' 密钥需 3-32 位字母数字');
+  try {
+    const r = await api('/api/account', { method: 'POST', body: JSON.stringify({ proxyToken: { enabled, key } }) });
+    if (r && !r.success) return toast(I.warn + ' ' + (r.error || '保存失败'));
+    toast(I.check + ' 反代 Token 已' + (enabled ? '开启，链接前缀 /' + key + '/' : '关闭'));
+    await loadPtState();
+    loadRoutes();
+  } catch (e) { toast(I.warn + ' 保存失败'); }
+}
+function fmtHitTs(ts) {
+  const d = new Date(ts + 8 * 3600000);
+  return String(d.getUTCFullYear()).slice(2) + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0') + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+}
+async function loadPtHits() {
+  if (role !== 'admin') { $('ptHits').innerHTML = '<span style="color:var(--text-sec);">仅管理员可见</span>'; return; }
+  try {
+    const r = await api('/api/proxytoken/hits');
+    const hits = (r && r.hits) || [];
+    if (!hits.length) { $('ptHits').innerHTML = '<span style="color:var(--text-sec);">暂无记录</span>'; return; }
+    $('ptHits').innerHTML = hits.map(h => `<div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--bg);">
+      <div style="color:var(--text);font-weight:600;font-size:13px;">${escapeHtml(h.ip)} <span style="color:var(--accent);font-weight:700;">×${h.times || 1}</span></div>
+      <div style="color:var(--text-sec);font-size:12px;word-break:break-all;margin-top:2px;">${escapeHtml(h.path || '')}</div>
+      <div style="color:var(--text-sec);font-size:11px;margin-top:2px;">${fmtHitTs(h.ts || 0)} · ${escapeHtml(String(h.ua || '').slice(0, 70))}</div>
+    </div>`).join('') + `<button class="btn-ghost" style="margin-top:6px;font-size:12px;" onclick="clearPtHits()">${I.trash} 清空记录</button>`;
+  } catch (e) { $('ptHits').innerHTML = '<span style="color:var(--text-sec);">加载失败</span>'; }
+}
+async function clearPtHits() {
+  try {
+    await api('/api/proxytoken/hits', { method: 'POST', body: JSON.stringify({ clear: true }) });
+    toast(I.check + ' 已清空来访记录');
+    loadPtHits();
+  } catch (e) { toast(I.warn + ' 清空失败'); }
+}
 $('nodeModal').addEventListener('click', (e) => { if (e.target === $('nodeModal')) closeNodeModal(); });
 $('kaModal').addEventListener('click', (e) => { if (e.target === $('kaModal')) closeKaModal(); });
 $('rexModal').addEventListener('click', (e) => { if (e.target === $('rexModal')) closeRexModal(); });
@@ -1770,6 +1845,7 @@ function loadAll() {
   loadSubs();
   loadStats();
   updateRTT();
+  loadPtState();
 }
 
 init();
