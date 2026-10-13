@@ -715,6 +715,14 @@
                 <button class="btn-ghost" onclick="closeAccount()">取消</button>
                 <button class="btn-submit" onclick="savePass()">保存密码</button>
             </div>
+            <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px;">
+                <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">管理员密钥</div>
+                <div style="font-size:12px;color:var(--text-sec);margin-bottom:10px;">登录面板使用的管理密钥，修改后当前登录立即失效，需用新密钥重新登录。</div>
+                <div style="display:flex; gap:10px;">
+                    <input type="password" id="newKey" placeholder="新管理员密钥（至少 6 位）" style="flex:1; padding:11px 14px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:14px;">
+                    <button class="btn-submit" onclick="saveKey()" style="padding:11px 18px;">保存密钥</button>
+                </div>
+            </div>
             <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px; display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:13px; color:var(--text-sec);">退出当前登录</span>
                 <button class="btn-danger" onclick="confirmLogout()" style="padding:8px 16px; font-size:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg> 退出</button>
@@ -1736,6 +1744,17 @@ async function savePass() {
   } catch (e) { toast(I.warn + ' 修改失败'); }
 }
 $('accountModal').addEventListener('click', (e) => { if (e.target === $('accountModal')) closeAccount(); });
+async function saveKey() {
+  if (role !== 'admin') return toast(I.warn + ' 仅管理员可修改密钥');
+  const k = $('newKey').value.trim();
+  if (k.length < 6) return toast(I.warn + ' 管理员密钥至少 6 位');
+  try {
+    const r = await api('/api/account', { method: 'POST', body: JSON.stringify({ adminToken: k }) });
+    toast(I.check + ' 管理员密钥已更新，请用新密钥重新登录');
+    document.cookie = 'admin_token=; path=/; max-age=0';
+    setTimeout(() => location.reload(), 600);
+  } catch (e) { toast(I.warn + ' 修改失败，请检查密钥长度'); }
+}
 $('nodeModal').addEventListener('click', (e) => { if (e.target === $('nodeModal')) closeNodeModal(); });
 $('kaModal').addEventListener('click', (e) => { if (e.target === $('kaModal')) closeKaModal(); });
 $('rexModal').addEventListener('click', (e) => { if (e.target === $('rexModal')) closeRexModal(); });
