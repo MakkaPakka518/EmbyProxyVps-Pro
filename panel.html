@@ -1214,6 +1214,12 @@ function renderRoutes() {
         <span class="badge" style="${r.cache_img ? 'background:rgba(52,199,89,.12);color:#34c759;' : ''}">${r.cache_img ? '已开启' : '关闭'}</span>
       </div>
       <div class="info-row">
+        <span class="info-label">下载</span>
+        ${r.dlTrick
+          ? '<span class="badge" style="background:rgba(52,199,89,.12);color:#34c759;" title="下载伪装已开启：显示下载按钮 + 下载请求伪装为缓存流">已开启</span>'
+          : '<span class="badge">关闭</span>'}
+      </div>
+      <div class="info-row">
         <span class="info-label">伪装</span>
         ${r.fake
           ? (r.customClient
