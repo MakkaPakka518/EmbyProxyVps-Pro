@@ -744,6 +744,28 @@
                 </div>
             </div>
             <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px;">
+                <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:6px;">保活全局 UA/ID（保活专用）</div>
+                <div style="font-size:12px; color:var(--text-sec); margin-bottom:10px; line-height:1.7;">未设置伪装参数的节点保活统一用这套身份（设备数固定、不随保活增长）。留空则用内置默认同一套；节点已设置伪装参数时仍用节点自身参数。</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                    <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:12px;" onclick="applyKaTpl('senplayer')">SenPlayer</button>
+                    <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:12px;" onclick="applyKaTpl('eplayerx')">EplayerX</button>
+                    <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:12px;" onclick="applyKaTpl('forward')">Forward</button>
+                    <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:12px;" onclick="applyKaTpl('rex')">Rex</button>
+                    <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:12px;" onclick="applyKaTpl('hills')">Hills</button>
+                    <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:12px;" onclick="applyKaTpl('yamby')">Yamby</button>
+                    <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:12px;" onclick="applyKaTpl('clear')">清空</button>
+                </div>
+                <input type="text" id="kaGClient" placeholder="Client（如 SenPlayer）" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:13px; box-sizing:border-box; margin-bottom:8px;">
+                <input type="text" id="kaGVersion" placeholder="Version（如 6.2.2）" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:13px; box-sizing:border-box; margin-bottom:8px;">
+                <input type="text" id="kaGDevice" placeholder="Device（如 iPhone）" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:13px; box-sizing:border-box; margin-bottom:8px;">
+                <div style="display:flex; gap:8px; margin-bottom:8px;">
+                    <input type="text" id="kaGDeviceId" placeholder="DeviceId（留空用内置固定）" style="flex:1; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:13px; box-sizing:border-box;">
+                    <button class="btn-ghost" style="padding:10px 14px; font-size:13px;" onclick="$('kaGDeviceId').value = genUuid()">随机</button>
+                </div>
+                <input type="text" id="kaGUa" placeholder="UA（如 SenPlayer/6.2.2）" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:13px; box-sizing:border-box; margin-bottom:10px;">
+                <button class="btn-submit" onclick="saveKaGlobalProfile()" style="width:100%; padding:11px 18px;">保存保活全局身份</button>
+            </div>
+            <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <span style="font-size:13px;font-weight:600;color:var(--text);">IP 访问控制</span>
                     <span id="ipgCurrent" style="font-size:12px;color:var(--text-sec);">当前 IP: 加载中</span>
@@ -1838,6 +1860,7 @@ function openAccount() {
   loadPtState();
   loadPtHits();
   loadIpGuard();
+  loadKaGlobalProfile();
 }
 function closeAccount() {
   $('accountModal').style.display = 'none';
@@ -1880,6 +1903,52 @@ async function loadPtState() {
   if (on) on.checked = PT.enabled;
   const k = $('ptKey');
   if (k) k.value = PT.key || '';
+}
+const KA_TPL = {
+  'senplayer': { client: 'SenPlayer', version: '6.2.2', device: 'iPhone', ua: 'SenPlayer/6.2.2' },
+  'eplayerx': { client: 'EplayerX', version: '10.0.22', device: 'iPhone', ua: 'EplayerX/10.0.22' },
+  'forward': { client: 'Forward', version: '1.3.18', device: 'iPhone', ua: 'Forward-Standard/1.3.18' },
+  'rex': { client: 'Rex', version: '1.0.1', device: 'iPhone17,2', ua: 'Rex/1.0.1' },
+  'hills': { client: 'Hills', version: '1.6.0', device: 'PD2505', ua: 'Hills/1.6.0 (android; 16)' },
+  'yamby': { client: 'Yamby', version: '2.0.0.5', device: 'vivo-V2505A', ua: 'Yamby/2.0.0.5(Android)' },
+  'clear': { client: '', version: '', device: '', ua: '' }
+};
+function applyKaTpl(type) {
+  const t = KA_TPL[type];
+  if (!t) return;
+  $('kaGClient').value = t.client;
+  $('kaGVersion').value = t.version;
+  $('kaGDevice').value = t.device;
+  $('kaGUa').value = t.ua;
+  if (type !== 'clear' && !$('kaGDeviceId').value) $('kaGDeviceId').value = genUuid();
+  toast(I.check + ' 已应用 ' + (type === 'clear' ? '清空' : t.client) + ' 保活预设');
+}
+async function loadKaGlobalProfile() {
+  try {
+    const r = await api('/api/ka-global-profile');
+    const g = (r && r.profile) || {};
+    $('kaGClient').value = g.client || '';
+    $('kaGVersion').value = g.version || '';
+    $('kaGDevice').value = g.device || '';
+    $('kaGDeviceId').value = g.deviceId || '';
+    $('kaGUa').value = g.ua || '';
+  } catch (e) { console.error(e); }
+}
+async function saveKaGlobalProfile() {
+  if (role !== 'admin') return toast(I.warn + ' 仅管理员可设置');
+  const body = {
+    client: $('kaGClient').value.trim(),
+    version: $('kaGVersion').value.trim(),
+    device: $('kaGDevice').value.trim(),
+    deviceId: $('kaGDeviceId').value.trim(),
+    ua: $('kaGUa').value.trim()
+  };
+  if (body.deviceId && !/^[0-9a-zA-Z-]{8,64}$/.test(body.deviceId)) return toast(I.warn + ' DeviceId 格式异常（8-64 位字母数字/连字符）');
+  try {
+    const r = await api('/api/account', { method: 'POST', body: JSON.stringify({ kaGlobalProfile: body }) });
+    if (r && !r.success) return toast(I.warn + ' ' + (r.error || '保存失败'));
+    toast(I.check + ' 保活全局身份已保存');
+  } catch (e) { toast(I.warn + ' 保存失败'); }
 }
 async function saveProxyToken() {
   if (role !== 'admin') return toast(I.warn + ' 仅管理员可设置反代 Token');
