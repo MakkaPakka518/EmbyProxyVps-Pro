@@ -248,6 +248,7 @@ App Store 搜索「Bark」（认准 **Finb** 出品，图标为蓝底白色推�
 
 收到即配置成功。
 > v1.5.1 修复：保活/伪装不再使用 `emby-keepalive` 设备标识（避免上游识别为保活），改用节点固定 DeviceId / 随机 UUID。
+> v1.5.3 修复（身份名牌审计）：保活与下载伴随会话的 `PlaySessionId` 不再使用 `bemby-` 前缀（伪装脚本名牌），全部改用随机 UUID；测速接口 UA 不再包含 `EmbyProxyPing`（暴露反代面板探测），改为普通 Safari UA。发往 Emby 源站的所有请求身份与真实播放器形态一致。
 
 ### IP 访问控制（白名单 / 黑名单 / 国家封锁）
 
