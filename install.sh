@@ -5,7 +5,7 @@
 #   方式一（GitHub 已上传后）：
 #     curl -sSL https://raw.githubusercontent.com/MakkaPakka518/EmbyProxyVps-Pro/refs/heads/main/install.sh | bash
 #   方式二（本地文件）：
-#     把 install.sh 和 server.js、server.jsc、core.node、panel.html 放同一目录，然后：
+#     把 install.sh、server.js、server.jsc、core.node、panel.html、updater.js、VERSION 放同一目录，然后：
 #     sudo bash install.sh
 #   一键卸载：
 #     sudo bash install.sh uninstall
@@ -134,30 +134,32 @@ NODE_BIN_DIR=$(dirname "$NODE_BIN")
 mkdir -p "$INSTALL_DIR/data"
 cd "$INSTALL_DIR"
 
-say "正在从 GitHub 拉取最新版程序文件（server.js / server.jsc / core.node / panel.html）..."
-for f in server.js server.jsc core.node panel.html; do
+say "正在从 GitHub 拉取最新版程序文件（字节码核心 / 原生核心 / 面板 / 更新器 / 版本）..."
+for f in server.js server.jsc core.node panel.html updater.js VERSION; do
   curl -fsSL --connect-timeout 10 "$GITHUB_RAW/$f" -o "$f.tmp" || true
 done
-if [ -s server.js.tmp ] && [ -s server.jsc.tmp ] && [ -s core.node.tmp ] && [ -s panel.html.tmp ]; then
+if [ -s server.js.tmp ] && [ -s server.jsc.tmp ] && [ -s core.node.tmp ] && [ -s panel.html.tmp ] && [ -s updater.js.tmp ] && [ -s VERSION.tmp ]; then
   mv -f server.js.tmp server.js
   mv -f server.jsc.tmp server.jsc
   mv -f core.node.tmp core.node
   mv -f panel.html.tmp panel.html
+  mv -f updater.js.tmp updater.js
+  mv -f VERSION.tmp VERSION
   say "已更新到最新版（覆盖旧文件，配置与节点数据不受影响）"
 else
-  rm -f server.js.tmp server.jsc.tmp core.node.tmp panel.html.tmp
-  die "GitHub 下载失败。请检查服务器网络，或把 server.js / server.jsc / core.node / panel.html 与 install.sh 放同一目录再运行"
+  rm -f server.js.tmp server.jsc.tmp core.node.tmp panel.html.tmp updater.js.tmp VERSION.tmp
+  die "GitHub 下载失败。请检查服务器网络，或把 server.js / server.jsc / core.node / panel.html / updater.js / VERSION 与 install.sh 放在同一目录再运行"
 fi
 if ! head -c 4 core.node | od -An -tx1 | grep -q '7f 45 4c 46'; then
   die "core.node 不是有效二进制（下载不完整或架构不符）"
 fi
-say "程序文件就绪：$INSTALL_DIR/server.js + server.jsc + core.node + panel.html"
+say "程序文件就绪：$INSTALL_DIR/server.js + server.jsc + core.node + panel.html + updater.js + VERSION"
 
 # ---------- 3.5 安装运行时依赖 bytenode（字节码加载器） ----------
-say "正在安装运行时依赖 bytenode（可能需要 10-30 秒）..."
+say "正在安装运行时依赖 bytenode@2.1.0（可能需要 10-30 秒）..."
 NPM_BIN="$NODE_BIN_DIR/npm"
 if [ -x "$NPM_BIN" ]; then
-  ( cd "$INSTALL_DIR" && "$NPM_BIN" install --no-save --no-audit --no-fund bytenode 2>/dev/null )     || ( cd "$INSTALL_DIR" && "$NPM_BIN" install --no-save --no-audit --no-fund bytenode --registry=https://registry.npmjs.org 2>/dev/null )     || die "bytenode 安装失败（请检查服务器能否访问 npm 仓库，或设置镜像：npm config set registry https://registry.npmmirror.com）"
+  ( cd "$INSTALL_DIR" && "$NPM_BIN" install --no-save --no-audit --no-fund bytenode@2.1.0 2>/dev/null )     || ( cd "$INSTALL_DIR" && "$NPM_BIN" install --no-save --no-audit --no-fund bytenode@2.1.0 --registry=https://registry.npmjs.org 2>/dev/null )     || die "bytenode 安装失败（请检查服务器能否访问 npm 仓库，或设置镜像：npm config set registry https://registry.npmmirror.com）"
 else
   die "未找到 npm（$NPM_BIN），请检查 Node.js 安装"
 fi

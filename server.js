@@ -1,5 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-// Emby 反代面板（VPS 公开部署版）— 薄入口：加载字节码核心
+// EmbyProxy VPS Pro v2.3.0 — 薄入口：加载固定 Node 22.23.2 编译的字节码核心
 require('bytenode');
 require('./server.jsc');

@@ -4,13 +4,24 @@
 >
 > **本仓库为公开部署版**：`server.js` 为薄入口 + `server.jsc`（V8 字节码）+ `core.node`（原生核心），三重代码保护，源码不可阅读、不可修改；需要源码/二开请走私有渠道。
 
+### v2.3.0 更新
+
+- 修复客户端退出后上游仍拉流，增加背压与 5 分钟停滞保护。
+- 媒体 JSON / 302 默认经 VPS 中转；每个节点可关闭后改为客户端直连。
+- 修复完整媒体 URL 多余斜杠、302 循环、相对跳转、重复 Location、CL+TE 冲突、非法 `%` 与签名路径。
+- 未知媒体域名不接收 Emby 鉴权头或 Cookie；媒体源按节点隔离并限额过期。
+- 深绿青柠 / 米白绿双主题，单一主题入口；前后端配置移到页面底部并默认收起。
+- 新增版本显示、自动检查与面板一键更新；更新前备份并校验 `server.jsc`、`core.node` 等加密发布文件。
+
+> 仓库保持私有时，一键检查/更新需要在 systemd 服务中提供只读 `GITHUB_TOKEN`；仓库公开后无需令牌。不要把令牌写进源码或面板。
+
 ---
 
 ## 部署
 
 ### 方式一：一键脚本（推荐）
 
-把 `install.sh`、`server.js`、`server.jsc`、`core.node`、`panel.html` 五个文件放同一目录，然后：
+把 `install.sh`、`server.js`、`server.jsc`、`core.node`、`panel.html`、`updater.js`、`VERSION` 七个文件放同一目录，然后：
 
 ```bash
 sudo bash install.sh
@@ -22,7 +33,7 @@ sudo bash install.sh
 curl -sSL https://raw.githubusercontent.com/MakkaPakka518/EmbyProxyVps-Pro/refs/heads/main/install.sh | bash
 ```
 
-脚本自动完成全部步骤：**下载并安装固定版本 Node.js v22.23.2**（字节码绑定该版本，脚本自动装，无需手动安装）→ 安装 bytenode 依赖 → 下载程序文件 → 生成管理密钥 → 初始化配置 → 注册 systemd（开机自启 + 崩溃自动重启）→ 验证面板 → 输出面板地址和管理密码。
+脚本自动完成全部步骤：**下载并安装固定版本 Node.js v22.23.2**（字节码绑定该版本，脚本自动装，无需手动安装）→ 安装 bytenode@2.1.0 依赖 → 下载程序文件 → 生成管理密钥 → 初始化配置 → 注册 systemd（开机自启 + 崩溃自动重启）→ 验证面板 → 输出面板地址和管理密码。
 
 > 环境要求：**x86_64**（amd64）架构的 Linux 服务器（Debian/Ubuntu/CentOS 等均可）；ARM 服务器暂不支持。
 
@@ -46,7 +57,7 @@ sudo bash install.sh uninstall
 
 #### 环境要求
 
-Node.js v22.23.2（安装脚本自动下载，字节码绑定该版本）；需 `npm install bytenode`（安装脚本自动完成）。
+Node.js v22.23.2（安装脚本自动下载，字节码绑定该版本）；需 `npm install bytenode@2.1.0`（安装脚本自动完成）。
 
 ### 第一步：建目录、放文件
 
@@ -54,13 +65,13 @@ Node.js v22.23.2（安装脚本自动下载，字节码绑定该版本）；需 
 mkdir -p /opt/emby-proxy/data
 ```
 
-把 `server.js`、`server.jsc`、`core.node`、`panel.html` 上传到 `/opt/emby-proxy/`（宝塔文件上传 / scp 均可），并准备 Node.js 与依赖：
+把 `server.js`、`server.jsc`、`core.node`、`panel.html`、`updater.js`、`VERSION` 上传到 `/opt/emby-proxy/`（宝塔文件上传 / scp 均可），并准备 Node.js 与依赖：
 
 ```bash
 cd /opt/emby-proxy
 curl -fsSL -o node.tar.xz https://nodejs.org/dist/v22.23.2/node-v22.23.2-linux-x64.tar.xz
 tar -xJf node.tar.xz -C /opt/emby-proxy/node --strip-components=1 && rm node.tar.xz
-./node/bin/npm install --no-save --no-audit --no-fund bytenode
+./node/bin/npm install --no-save --no-audit --no-fund bytenode@2.1.0
 ```
 
 ### 第二步：初始化配置
@@ -189,6 +200,7 @@ cd /opt/emby-proxy && nohup node server.js > /tmp/emby-proxy.log 2>&1 &
 | 节点图标 | 可选。内置 TFEL 图标库（528 个），可在搜索框按名称过滤，点击选中（再次点击取消） |
 | 线路地址 | 主线路必填，可动态添加多条备用线路（逗号合并，自动故障切换） |
 | 图片缓存 | 开：静态图片走缓存 |
+| 媒体 302 经 VPS 中转 | 默认开启；关闭后播放器直连外部媒体源，可节省 VPS 流量 |
 
 保存后节点卡片会**自动开始测速**，展示最佳线路延迟（如 `32ms`），点击延迟徽章可重新测速。节点卡片默认不显示源站地址，点击「点击查看」才展开；**订阅者登录后看不到源站地址**（显示"仅管理员可见"），也无法发起测速。
 
@@ -197,7 +209,9 @@ cd /opt/emby-proxy && nohup node server.js > /tmp/emby-proxy.log 2>&1 &
 - **前端域名**：Emby 前端登录域名（例如 `emby.example.com`）
 - **后端域名**：后端推流域名（例如 `stream.example.com`，可留空）
 
-只需把**前端域名**加到反代节点。当播放请求返回的媒体地址指向后端域名（或任何未配置的未知源站）时，面板**自动识别**（`/videos/`、`/stream/`、`/audio/`、`.m3u8`、`.ts`、`.mp4`、`.mkv`、`.flv` 等特征）并按"完整源站 URL"形式回源，客户端无需感知后端域名。
+只需把**前端域名**加到反代节点。默认开启「媒体 302 经 VPS 中转」时，媒体 JSON 地址和媒体 302 都使用完整源站 URL 经 VPS 回源；节点可关闭中转，让播放器直接访问外部媒体源。中转会消耗 VPS 的 RX/TX，直连则要求客户端能访问源站。
+
+媒体源按节点隔离并限额过期；自动识别的第三方媒体域名不会收到客户端 Emby 鉴权头和 Cookie，需要鉴权头的后端请显式填写「后端域名」。文件名括号、`%20/%2F/%3F` 与签名参数会原样保留。
 
 ### IPv6 / IPv4 优先设置
 
@@ -301,7 +315,8 @@ POST /api/purge-cache      —                      清理缓存
 
 - **改端口**：编辑 `server.js` 顶部 `PORT` 常量后 `systemctl restart emby-proxy`
 - **改密钥**：编辑 `data/config.json` 的 `adminToken` 后重启
-- **升级版本**：用新版 `server.js` / `panel.html` 覆盖 `/opt/emby-proxy/` 里的同名文件，然后 `systemctl restart emby-proxy`（配置和数据都在 `data/`，不会被覆盖）
+- **升级版本（推荐）**：管理员登录后在顶部「系统更新」卡片检查并一键更新。更新器固定 GitHub 提交、校验字节码/原生核心，先备份当前发布文件再替换；`data/` 不动。
+- **手动升级**：覆盖 `server.js`、`server.jsc`、`core.node`、`panel.html`、`updater.js`、`VERSION` 后执行 `systemctl restart emby-proxy`。
 
 ---
 
