@@ -24,6 +24,16 @@ SERVICE_NAME="emby-proxy"
 # GitHub 发布地址：把下面改成你自己的仓库（上传后一行即可）
 GITHUB_RAW="https://raw.githubusercontent.com/MakkaPakka518/EmbyProxyVps-Pro/refs/heads/main"
 
+# 私有仓库可通过环境变量 GITHUB_TOKEN 下载；公开仓库无需令牌。
+github_download(){
+  local url="$1" out="$2"
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    curl -fsSL --connect-timeout 10 -H "Authorization: Bearer $GITHUB_TOKEN" "$url" -o "$out"
+  else
+    curl -fsSL --connect-timeout 10 "$url" -o "$out"
+  fi
+}
+
 # ============ 输出工具 ============
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
 say(){ echo -e "${GREEN}[一键部署]${NC} $1"; }
@@ -136,7 +146,7 @@ cd "$INSTALL_DIR"
 
 say "正在从 GitHub 拉取最新版程序文件（字节码核心 / 原生核心 / 面板 / 更新器 / 版本）..."
 for f in server.js server.jsc core.node panel.html updater.js VERSION; do
-  curl -fsSL --connect-timeout 10 "$GITHUB_RAW/$f" -o "$f.tmp" || true
+  github_download "$GITHUB_RAW/$f" "$f.tmp" || true
 done
 if [ -s server.js.tmp ] && [ -s server.jsc.tmp ] && [ -s core.node.tmp ] && [ -s panel.html.tmp ] && [ -s updater.js.tmp ] && [ -s VERSION.tmp ]; then
   mv -f server.js.tmp server.js
