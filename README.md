@@ -4,6 +4,12 @@
 >
 > **本仓库为公开部署版**：`server.js` 为薄入口 + `server.jsc`（V8 字节码）+ `core.node`（原生核心），三重代码保护，源码不可阅读、不可修改；需要源码/二开请走私有渠道。
 
+### v2.3.1 更新
+
+- 下载伪装改为 `/videos/{id}/original.{ext}`：按 PlaybackInfo 缓存真实容器后缀，保留原始 `Content-Length`，补 `Content-Disposition: attachment`，离线下载器可按完整文件落盘，不再中途截断。
+- 自动保活与下载伴随观看统一为 SenPlayer 6.4.1 完整身份：`Token` + `Emby UserId` 不丢失，`PlaybackInfo` 使用真实参数，优先原始直链与开放式 `Range`，`Sessions/Playing` 使用真实长查询，`DirectPlay` 上报。
+- 下载伴随观看在完成或断连后上报 `Stopped` 并清除播放记录，不污染真实观看历史。
+
 ### v2.3.0 更新
 
 - 修复客户端退出后上游仍拉流，增加背压与 5 分钟停滞保护。
