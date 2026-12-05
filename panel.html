@@ -755,9 +755,85 @@
                 <label>保活密码</label>
                 <input type="password" id="rtNodePass" placeholder="对应账号密码">
             </div>
+            <div class="field" style="margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:12px; background:rgba(127,127,127,0.04);">
+                <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;">保活身份模板（TG Persona 2.9.8 同步）</div>
+                <div style="font-size:12px;color:var(--text-sec);line-height:1.6;margin-bottom:10px;">8 套真实客户端身份，设备代号按客户端自动适配；留空则沿用旧版模板/全局身份。</div>
+                <select id="rtKaTplNew" onchange="applyKaTplNew(this.value)">
+                    <option value="">— 不启用新版模板（沿用旧版/全局） —</option>
+                    <option value="senplayer">SenPlayer 6.4.1</option>
+                    <option value="eplayerx">EPlayerX 10.0.24</option>
+                    <option value="forward">Forward 1.3.18</option>
+                    <option value="rex">Rex 1.2</option>
+                    <option value="hills">Hills 1.11.0</option>
+                    <option value="yamby">Yamby 2.1.0.11</option>
+                    <option value="capyplayer">CapyPlayer 1.1.8</option>
+                    <option value="lenna">Lenna 1.0.18</option>
+                </select>
+                <div id="rtKaTplBehavior" style="display:none;font-size:12px;color:var(--text-sec);line-height:1.65;margin-top:8px;"></div>
+                <div class="row2" style="margin-top:10px;">
+                    <div class="field" style="margin-bottom:0;">
+                        <label>真机 / 设备代号</label>
+                        <select id="rtKaTplDeviceSel" onchange="kaPickTplDevice(this.value)"></select>
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                        <label>Version</label>
+                        <input type="text" id="rtKaTplVersion" oninput="kaRefreshTplUa()" placeholder="6.4.1">
+                    </div>
+                </div>
+                <input type="hidden" id="rtKaTplDevice">
+                <input type="hidden" id="rtKaTplAndroid">
+                <div class="field" style="margin-top:10px;margin-bottom:0;">
+                    <label>User-Agent（按模板与设备自动生成，只读）</label>
+                    <input type="text" id="rtKaTplUa" readonly style="opacity:.86;">
+                </div>
+                <div class="field" style="margin-top:10px;margin-bottom:0;">
+                    <label>Device ID（留空自动生成固定值）</label>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="text" id="rtKaTplDeviceId" placeholder="留空自动生成" style="flex:1;min-width:0;">
+                        <button type="button" class="btn-ghost" style="padding:8px 12px;font-size:12px;flex-shrink:0;" onclick="$('rtKaTplDeviceId').value = genUuid()">随机</button>
+                    </div>
+                </div>
+            </div>
+            <div class="row2" style="margin-top:10px;">
+                <div class="field">
+                    <label>结束动作</label>
+                    <select id="rtKaEnding">
+                        <option value="keep">保留进度（默认）</option>
+                        <option value="mark">标记看完</option>
+                        <option value="clean">清除观看记录</option>
+                        <option value="random">随机</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>单次拉流上限（MB）</label>
+                    <input type="number" id="rtKaStreamCapMb" min="20" max="1024" step="10" value="400">
+                </div>
+            </div>
+            <div class="row2" style="margin-top:10px;">
+                <div class="field">
+                    <label>观看时长模式</label>
+                    <select id="rtKaDurationMode">
+                        <option value="bytes">按流量上限</option>
+                        <option value="range">按时长范围</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>时长范围（秒，仅 range）</label>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <input type="number" id="rtKaDurMin" min="30" value="180" style="flex:1;min-width:0;">
+                        <span style="color:var(--text-sec);">-</span>
+                        <input type="number" id="rtKaDurMax" min="30" value="300" style="flex:1;min-width:0;">
+                    </div>
+                </div>
+            </div>
+            <div class="field" style="margin-top:10px;">
+                <label>App 时间段（Capabilities，逗号分隔，留空用默认）</label>
+                <input type="text" id="rtKaCapWindows" placeholder="12:00-14:00,18:00-22:00">
+                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">只在该时段内发送 App 能力声明，不取流、不发三件套；清空表示该节点不发送。</div>
+            </div>
             <div class="field" style="margin-top:10px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="toggleKaUa()">
-                    <label style="margin:0;">保活 UA 模板（可选，多模板随机选用）</label>
+                    <label style="margin:0;">旧版自定义 UA 模板（兼容，可选）</label>
                     <span id="kaUaToggle" style="font-size:12px;color:var(--acc);font-weight:600;">展开 ▾</span>
                 </div>
                 <div id="kaUaPanel" style="display:none;margin-top:10px;">
@@ -812,7 +888,7 @@
                     注意：Emby 一般限制 2~3 台设备，自定义模板请控制在 1~2 个以内，避免超出设备数限制。
                 </div>
                 <textarea id="rtKaUaTemplates" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:13px;resize:vertical;margin-top:10px;" placeholder="已添加的模板列表（每行一个，随机选用，可直接微调）&#10;格式：Client | Device | Version | UA | DeviceId（DeviceId 可省略，省略则随机生成）"></textarea>
-                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">留空则保活使用内置 SenPlayer 6.2.2 全套；保活与上方反代伪装互相独立，每次随机选用一行模板、每次随机设备 ID。</div>
+                <div style="font-size:12px;color:var(--text-sec);margin-top:6px;">留空则使用上方新版身份模板或全局身份；旧版多模板仍兼容，但新版模板优先。</div>
                 </div>
             </div>
             <div class="field">
@@ -987,6 +1063,28 @@
                 </div>
                 <input type="text" id="kaGUa" placeholder="UA（如 SenPlayer/6.2.2）" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:13px; box-sizing:border-box; margin-bottom:10px;">
                 <button class="btn-submit" onclick="saveKaGlobalProfile()" style="width:100%; padding:11px 18px;">保存保活全局身份</button>
+            </div>
+            <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px;">
+                <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:6px;">保活总时间段与 App 时间段</div>
+                <div style="font-size:12px; color:var(--text-sec); margin-bottom:10px; line-height:1.7;">总时间段外不启动自动保活（手动不受限）；App 时间段只发送 Capabilities 能力声明，不取流、不发三件套。</div>
+                <label class="switch-label" style="margin-bottom:10px;">
+                    <span class="switch" id="kaWindowEnabled" onclick="this.classList.toggle('on')"></span> 只在指定时间段内自动保活
+                </label>
+                <div class="row2" style="margin-bottom:10px;">
+                    <div class="field" style="margin-bottom:0;">
+                        <label>开始时间</label>
+                        <input type="time" id="kaWindowStart" value="01:00">
+                    </div>
+                    <div class="field" style="margin-bottom:0;">
+                        <label>结束时间</label>
+                        <input type="time" id="kaWindowEnd" value="06:00">
+                    </div>
+                </div>
+                <label class="switch-label" style="margin-bottom:8px;">
+                    <span class="switch" id="kaCapGlobalEnabled" onclick="this.classList.toggle('on')"></span> 全局覆盖 App 时间段
+                </label>
+                <input type="text" id="kaCapGlobalWindows" placeholder="12:00-14:00,18:00-22:00" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:13px; box-sizing:border-box; margin-bottom:10px;">
+                <button class="btn-submit" onclick="saveKaSchedule()" style="width:100%; padding:11px 18px;">保存保活调度</button>
             </div>
             <div style="border-top:1px dashed var(--border); margin-top:18px; padding-top:14px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -1837,6 +1935,7 @@ function openNodeModal(prefix) {
   $('rtKaEnabled').classList.remove('on');
   $('rtKaDays').value = 3;
   $('rtKaToken').value = '';
+  kaSetNewTplFromRoute(null);
   if (prefix) {
     const r = routes.find(x => x.prefix === prefix);
     if (r) {
@@ -1862,6 +1961,7 @@ function openNodeModal(prefix) {
       $('rtKaEnabled').classList.toggle('on', !!r.kaEnabled);
       $('rtKaDays').value = r.kaDays || 3;
       $('rtKaToken').value = r.kaToken || '';
+      kaSetNewTplFromRoute(r);
       {
         const kt = (r.kaUaTemplates || []).map(x => String(x).trim()).filter(Boolean);
         const hasInherit = kt.includes('@inherit-fake');
@@ -1905,7 +2005,32 @@ $('addForm').addEventListener('submit', async (e) => {
   const btn = $('rtSubmitBtn');
   btn.disabled = true; btn.textContent = '保存中…';
   try {
-    await api('/api/routes', { method: 'POST', body: JSON.stringify({ prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, relay_media: relayMedia, dlTrick, icon: selectedIcon, v6, fake, customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(), customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(), customUa: $('rtFakeUa').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(), kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3, kaToken: $('rtKaToken').value.trim(), kaUaTemplates: (function(){ const t = $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean); if ($('rtKaInherit').classList.contains('on') && !t.includes('@inherit-fake')) t.unshift('@inherit-fake'); return t; })(), shareUsers: $('rtShareUsers').value.trim() }) });
+    const kaMeta = kaNewMeta($('rtKaTplNew').value);
+    const body = {
+      prefix, remark: $('rtRemark').value.trim(), target, mode, cache_img: cache, relay_media: relayMedia,
+      dlTrick, icon: selectedIcon, v6, fake,
+      customClient: $('rtFakeClient').value.trim(), customVersion: $('rtFakeVersion').value.trim(),
+      customDevice: $('rtFakeDevice').value.trim(), customDeviceId: $('rtFakeDeviceId').value.trim(),
+      customUa: $('rtFakeUa').value.trim(), nodeUser: $('rtNodeUser').value.trim(), nodePass: $('rtNodePass').value.trim(),
+      kaEnabled: $('rtKaEnabled').classList.contains('on'), kaDays: parseFloat($('rtKaDays').value) || 3,
+      kaToken: $('rtKaToken').value.trim(),
+      kaUaTemplates: (function(){ const t = $('rtKaUaTemplates').value.split('\n').map(x => x.trim()).filter(Boolean); if ($('rtKaInherit').classList.contains('on') && !t.includes('@inherit-fake')) t.unshift('@inherit-fake'); return t; })(),
+      kaTpl: $('rtKaTplNew').value || '',
+      kaTplClient: kaMeta ? kaMeta.client : '',
+      kaTplVersion: $('rtKaTplVersion').value.trim(),
+      kaTplDevice: $('rtKaTplDevice').value.trim(),
+      kaTplDeviceId: $('rtKaTplDeviceId').value.trim(),
+      kaTplUa: $('rtKaTplUa').value.trim(),
+      kaTplAndroid: $('rtKaTplAndroid').value.trim(),
+      kaEndingAction: $('rtKaEnding').value,
+      kaStreamCapMb: parseInt($('rtKaStreamCapMb').value, 10) || 400,
+      kaDurationMode: $('rtKaDurationMode').value,
+      kaDurMin: parseInt($('rtKaDurMin').value, 10) || 180,
+      kaDurMax: parseInt($('rtKaDurMax').value, 10) || 300,
+      kaCapWindows: kaParseWindowsInput($('rtKaCapWindows').value),
+      shareUsers: $('rtShareUsers').value.trim(),
+    };
+    await api('/api/routes', { method: 'POST', body: JSON.stringify(body) });
     toast(I.check + ' 节点已保存');
     closeNodeModal();
     loadRoutes();
@@ -2225,6 +2350,101 @@ async function loadPtState() {
   const k = $('ptKey');
   if (k) k.value = PT.key || '';
 }
+
+let KA_NEW_META = {};
+async function loadKaTemplateMeta() {
+  try {
+    const r = await api('/api/ka/templates');
+    if (r && r.success && Array.isArray(r.templates)) {
+      KA_NEW_META = {};
+      r.templates.forEach(t => { if (t && t.key) KA_NEW_META[t.key] = t; });
+    }
+  } catch (e) { console.error(e); }
+}
+function kaNewMeta(key) { return KA_NEW_META[String(key || '')] || null; }
+function kaFillTplDevices(key, selected) {
+  const sel = $('rtKaTplDeviceSel');
+  const meta = kaNewMeta(key);
+  sel.innerHTML = '';
+  if (!meta) return;
+  (meta.deviceOptions || []).forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.code; opt.textContent = o.name + (o.android ? ' · Android ' + o.android : '');
+    opt.dataset.android = o.android || '';
+    sel.appendChild(opt);
+  });
+  const pick = selected && Array.from(sel.options).some(o => o.value === selected) ? selected : (meta.defaultDevice || (sel.options[0] && sel.options[0].value) || '');
+  if (pick) sel.value = pick;
+}
+function kaRefreshTplUa() {
+  const key = $('rtKaTplNew').value;
+  const meta = kaNewMeta(key);
+  if (!meta) { $('rtKaTplUa').value = ''; return; }
+  const version = $('rtKaTplVersion').value.trim() || meta.version;
+  const device = $('rtKaTplDevice').value || $('rtKaTplDeviceSel').value || meta.defaultDevice;
+  const android = $('rtKaTplAndroid').value || '';
+  let ua = String(meta.ua || (meta.client + '/' + meta.version));
+  ua = ua.split(meta.version).join(version);
+  if (key === 'hills') ua = 'Hills/' + version + ' (android; ' + (android || '17') + ')';
+  $('rtKaTplUa').value = ua;
+}
+function kaPickTplDevice(code) {
+  const opt = Array.from($('rtKaTplDeviceSel').options).find(o => o.value === code);
+  $('rtKaTplDevice').value = code || '';
+  $('rtKaTplAndroid').value = (opt && opt.dataset.android) || (($('rtKaTplNew').value === 'hills') ? '17' : '');
+  kaRefreshTplUa();
+}
+function applyKaTplNew(key) {
+  const meta = kaNewMeta(key);
+  const behavior = $('rtKaTplBehavior');
+  if (!meta) {
+    $('rtKaTplVersion').value = '';
+    $('rtKaTplUa').value = '';
+    $('rtKaTplDevice').value = '';
+    $('rtKaTplAndroid').value = '';
+    $('rtKaTplDeviceId').value = '';
+    $('rtKaTplDeviceSel').innerHTML = '';
+    behavior.style.display = 'none';
+    behavior.textContent = '';
+    return;
+  }
+  $('rtKaTplVersion').value = meta.version || '';
+  kaFillTplDevices(key, meta.defaultDevice);
+  kaPickTplDevice($('rtKaTplDeviceSel').value || meta.defaultDevice);
+  behavior.style.display = 'block';
+  behavior.textContent = meta.behavior || '';
+}
+function kaSetNewTplFromRoute(r) {
+  const key = (r && r.kaTpl) || '';
+  $('rtKaTplNew').value = key;
+  $('rtKaEnding').value = (r && r.kaEndingAction) || 'keep';
+  $('rtKaStreamCapMb').value = (r && r.kaStreamCapMb) || 400;
+  $('rtKaDurationMode').value = (r && r.kaDurationMode) || 'bytes';
+  $('rtKaDurMin').value = (r && r.kaDurMin) || 180;
+  $('rtKaDurMax').value = (r && r.kaDurMax) || 300;
+  $('rtKaCapWindows').value = (r && Array.isArray(r.kaCapWindows)) ? r.kaCapWindows.map(w => (w.start || '') + '-' + (w.end || '')).join(',') : ((r && typeof r.kaCapWindows === 'string') ? r.kaCapWindows : '');
+  if (!key) {
+    applyKaTplNew('');
+    return;
+  }
+  const meta = kaNewMeta(key);
+  if (!meta) { applyKaTplNew(''); return; }
+  $('rtKaTplVersion').value = (r && r.kaTplVersion) || meta.version || '';
+  kaFillTplDevices(key, (r && r.kaTplDevice) || meta.defaultDevice);
+  $('rtKaTplDevice').value = (r && r.kaTplDevice) || $('rtKaTplDeviceSel').value || meta.defaultDevice;
+  $('rtKaTplAndroid').value = (r && r.kaTplAndroid) || (($('rtKaTplDeviceSel').selectedOptions[0] && $('rtKaTplDeviceSel').selectedOptions[0].dataset.android) || '');
+  $('rtKaTplDeviceId').value = (r && r.kaTplDeviceId) || '';
+  $('rtKaTplUa').value = (r && r.kaTplUa) || '';
+  if (!$('rtKaTplUa').value) kaRefreshTplUa();
+  $('rtKaTplBehavior').style.display = 'block';
+  $('rtKaTplBehavior').textContent = meta.behavior || '';
+}
+function kaParseWindowsInput(value) {
+  const text = String(value || '').trim();
+  if (!text) return [];
+  return text.split(/[,，;；\n]+/).map(x => x.trim()).filter(Boolean);
+}
+
 const KA_TPL = {
   'senplayer': { client: 'SenPlayer', version: '6.2.2', device: 'iPhone', ua: 'SenPlayer/6.2.2' },
   'eplayerx': { client: 'EplayerX', version: '10.0.22', device: 'iPhone', ua: 'EplayerX/10.0.22' },
@@ -2253,7 +2473,31 @@ async function loadKaGlobalProfile() {
     $('kaGDevice').value = g.device || '';
     $('kaGDeviceId').value = g.deviceId || '';
     $('kaGUa').value = g.ua || '';
+    const w = (r && r.window) || {};
+    $('kaWindowEnabled').classList.toggle('on', !!w.enabled);
+    $('kaWindowStart').value = w.start || '01:00';
+    $('kaWindowEnd').value = w.end || '06:00';
+    const c = (r && r.capGlobal) || {};
+    $('kaCapGlobalEnabled').classList.toggle('on', !!c.enabled);
+    $('kaCapGlobalWindows').value = Array.isArray(c.windows) ? c.windows.map(x => (x.start || '') + '-' + (x.end || '')).join(',') : '';
   } catch (e) { console.error(e); }
+}
+async function saveKaSchedule() {
+  if (role !== 'admin') return toast(I.warn + ' 仅管理员可设置');
+  if ($('kaWindowEnabled').classList.contains('on') && $('kaWindowStart').value === $('kaWindowEnd').value) {
+    return toast(I.warn + ' 开始时间和结束时间不能相同');
+  }
+  try {
+    let r = await api('/api/account', { method: 'POST', body: JSON.stringify({
+      kaWindow: { enabled: $('kaWindowEnabled').classList.contains('on'), start: $('kaWindowStart').value, end: $('kaWindowEnd').value }
+    }) });
+    if (r && !r.success) return toast(I.warn + ' ' + (r.error || '保存失败'));
+    r = await api('/api/account', { method: 'POST', body: JSON.stringify({
+      kaCapGlobal: { enabled: $('kaCapGlobalEnabled').classList.contains('on'), windows: kaParseWindowsInput($('kaCapGlobalWindows').value) }
+    }) });
+    if (r && !r.success) return toast(I.warn + ' ' + (r.error || '保存失败'));
+    toast(I.check + ' 保活调度已保存');
+  } catch (e) { toast(I.warn + ' 保存失败'); }
 }
 async function saveKaGlobalProfile() {
   if (role !== 'admin') return toast(I.warn + ' 仅管理员可设置');
@@ -2318,7 +2562,8 @@ function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
 
-function loadAll() {
+async function loadAll() {
+  await loadKaTemplateMeta();
   loadRoutes().catch(e => toast(I.warn + ' 加载节点失败'));
   loadConfig();
   loadSubs();
